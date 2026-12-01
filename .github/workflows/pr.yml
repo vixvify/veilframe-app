@@ -1,0 +1,13 @@
+name: PR
+
+on:
+  pull_request:
+    types: [opened]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Check pull request
+    uses: ./.github/workflows/ci.yml
