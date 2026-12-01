@@ -52,6 +52,7 @@
 .preview-stage {
   position: relative;
   display: grid;
+  width: calc(100% - 20px);
   aspect-ratio: 16 / 10;
   min-height: 265px;
   margin: 0 10px 10px;
