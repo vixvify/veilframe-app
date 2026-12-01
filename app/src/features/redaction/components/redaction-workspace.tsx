@@ -1,56 +1,25 @@
-import { useState } from "react";
-import { BlurSettings } from "./blur-settings";
-import { VideoPreview } from "./video-preview";
-import { initialTargets, isSupportedVideo } from "../redaction";
-import type { BlurTarget } from "../redaction";
-import "./redaction-workspace.css";
+import { useEffect, useState } from "react";
+import { RedactionEditor } from "./redaction-editor";
+import { VideoImport } from "./video-import";
+import "./redaction-editor.css";
 
 export function RedactionWorkspace() {
-  const [video, setVideo] = useState<File | null>(null);
-  const [targets, setTargets] = useState(initialTargets);
-  const [strength, setStrength] = useState(60);
-  const [fileError, setFileError] = useState("");
-  const [engineNotice, setEngineNotice] = useState(false);
+  const [file, setFile] = useState<File | null>(null);
 
-  function selectVideo(file: File) {
-    if (!isSupportedVideo(file)) {
-      setFileError("Choose a non-empty MP4, MOV, or WebM video.");
-      return;
+  useEffect(() => {
+    function preventFileNavigation(event: DragEvent) {
+      if (event.dataTransfer?.types.includes("Files")) event.preventDefault();
     }
 
-    setVideo(file);
-    setFileError("");
-    setEngineNotice(false);
-  }
+    window.addEventListener("dragover", preventFileNavigation);
+    window.addEventListener("drop", preventFileNavigation);
+    return () => {
+      window.removeEventListener("dragover", preventFileNavigation);
+      window.removeEventListener("drop", preventFileNavigation);
+    };
+  }, []);
 
-  function clearVideo() {
-    setVideo(null);
-    setFileError("");
-    setEngineNotice(false);
-  }
-
-  function setTarget(target: BlurTarget, selected: boolean) {
-    setTargets((current) => ({ ...current, [target]: selected }));
-    setEngineNotice(false);
-  }
-
-  return (
-    <div className="workspace">
-      <VideoPreview
-        video={video}
-        error={fileError}
-        onSelect={selectVideo}
-        onClear={clearVideo}
-      />
-      <BlurSettings
-        targets={targets}
-        strength={strength}
-        canStart={video !== null && Object.values(targets).some(Boolean)}
-        engineNotice={engineNotice}
-        onTargetChange={setTarget}
-        onStrengthChange={setStrength}
-        onStart={() => setEngineNotice(true)}
-      />
-    </div>
-  );
+  return file
+    ? <RedactionEditor file={file} onClose={() => setFile(null)} />
+    : <VideoImport onOpen={setFile} />;
 }

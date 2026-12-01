@@ -1,11 +1,24 @@
-export type BlurTarget = "faces" | "plates" | "objects";
+export type RegionKind = "face" | "plate" | "object";
 
-export type BlurTargets = Record<BlurTarget, boolean>;
+export type RegionBox = { x: number; y: number; width: number; height: number };
 
-export const initialTargets: BlurTargets = {
-  faces: true,
-  plates: true,
-  objects: false,
+type Keyframe = { time: number; box: RegionBox };
+
+export type BlurRegion = {
+  id: string;
+  name: string;
+  kind: RegionKind;
+  enabled: boolean;
+  strength: number;
+  start: number;
+  end: number;
+  keyframes: Keyframe[];
+};
+
+export const regionKinds: Record<RegionKind, string> = {
+  face: "Face",
+  plate: "License plate",
+  object: "Object",
 };
 
 const videoExtensions = [".mp4", ".mov", ".webm"];
@@ -17,7 +30,49 @@ export function isSupportedVideo(file: File) {
   return file.size > 0 && videoExtensions.some((extension) => name.endsWith(extension));
 }
 
-export function formatVideoSize(bytes: number) {
-  if (bytes < 1_000_000) return `${Math.max(1, Math.round(bytes / 1_000))} KB`;
-  return `${new Intl.NumberFormat("en", { maximumFractionDigits: 1 }).format(bytes / 1_000_000)} MB`;
+export function clamp(value: number, low: number, high: number) {
+  return Math.min(high, Math.max(low, value));
+}
+
+export function formatTime(seconds: number, fractions = false) {
+  const centiseconds = Math.floor(seconds * 100 + 0.00001);
+  const minutes = Math.floor(centiseconds / 6000);
+  const wholeSeconds = Math.floor(centiseconds / 100) % 60;
+  const clock = `${String(minutes).padStart(2, "0")}:${String(wholeSeconds).padStart(2, "0")}`;
+  return fractions ? `${clock}.${String(centiseconds % 100).padStart(2, "0")}` : clock;
+}
+
+export function isInRange(region: BlurRegion, time: number) {
+  return time >= region.start && time <= region.end;
+}
+
+export function getRegionBox(region: BlurRegion, time: number): RegionBox {
+  const frames = region.keyframes;
+  const rightIndex = frames.findIndex((frame) => frame.time >= time);
+  if (rightIndex === -1) return frames[frames.length - 1].box;
+  if (rightIndex === 0) return frames[0].box;
+
+  const left = frames[rightIndex - 1];
+  const right = frames[rightIndex];
+  const fraction = (time - left.time) / (right.time - left.time);
+  const interpolate = (from: number, to: number) => from + (to - from) * fraction;
+
+  return {
+    x: interpolate(left.box.x, right.box.x),
+    y: interpolate(left.box.y, right.box.y),
+    width: interpolate(left.box.width, right.box.width),
+    height: interpolate(left.box.height, right.box.height),
+  };
+}
+
+export function putKeyframe(region: BlurRegion, time: number, box: RegionBox): BlurRegion {
+  const prior = region.keyframes.find((frame) => Math.abs(frame.time - time) < 0.01);
+  const keyframes = [...region.keyframes.filter((frame) => frame !== prior), { time, box }];
+  keyframes.sort((first, second) => first.time - second.time);
+  return { ...region, keyframes };
+}
+
+export function updateRegionBox(region: BlurRegion, time: number, box: RegionBox) {
+  const frameTime = region.keyframes.length === 1 ? region.keyframes[0].time : time;
+  return putKeyframe(region, frameTime, box);
 }
