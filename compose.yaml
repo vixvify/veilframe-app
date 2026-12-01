@@ -1,0 +1,21 @@
+services:
+  service:
+    build: ./service
+    ports:
+      - "${VEILFRAME_BIND_HOST:-127.0.0.1}:${VEILFRAME_SERVICE_PORT:-8000}:8000"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/api/health', timeout=3).close()"
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+
+  app:
+    profiles: [preview]
+    build: ./app
+    ports:
+      - "${VEILFRAME_BIND_HOST:-127.0.0.1}:${VEILFRAME_PREVIEW_PORT:-8080}:80"

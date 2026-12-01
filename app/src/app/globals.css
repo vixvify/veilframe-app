@@ -1,0 +1,113 @@
+:root {
+  font-family: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  color: #212620;
+  background: #f7f8f4;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  color-scheme: light;
+  --muted: #5f685c;
+  --line: #e6e9e0;
+  --surface: #fff;
+  --accent: #d4ef91;
+  --focus: #54742e;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  min-width: 320px;
+  margin: 0;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: default;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+
+.app-header {
+  border-bottom: 1px solid var(--line);
+  background: #fbfcf9;
+}
+
+.app-header-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: min(100% - 72px, 1120px);
+  min-height: 68px;
+  margin-inline: auto;
+}
+
+.app-brand,
+.app-privacy {
+  display: inline-flex;
+  align-items: center;
+}
+
+.app-brand {
+  gap: 10px;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+
+.brand-mark {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border-radius: 9px;
+  color: #e0f7ae;
+  background: #283528;
+}
+
+.app-privacy {
+  gap: 7px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.app-main {
+  width: min(100% - 72px, 1120px);
+  margin: 0 auto;
+  padding-block: clamp(36px, 6.5vh, 68px);
+}
+
+.app-main h1 {
+  margin: 0 0 24px;
+  font-size: clamp(30px, 4.2vw, 43px);
+  font-weight: 650;
+  line-height: 1.12;
+  letter-spacing: -0.055em;
+}
+
+@media (max-width: 600px) {
+  .app-header-inner,
+  .app-main {
+    width: calc(100% - 32px);
+  }
+
+  .app-header-inner {
+    min-height: 58px;
+  }
+
+  .app-main h1 {
+    margin-bottom: 18px;
+  }
+}
