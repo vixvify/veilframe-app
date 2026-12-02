@@ -1,9 +1,9 @@
-import { Box, Diamond, Eye, EyeOff, Plus, RectangleEllipsis, ScanFace, Trash2 } from "lucide-react";
+import { Box, Diamond, Eye, EyeOff, Plus, RectangleEllipsis, ScanFace, SquareDashed, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { formatTime, isInRange, regionKinds } from "../redaction";
 import type { BlurRegion, RegionKind } from "../redaction";
 
-type RegionChanges = Partial<Pick<BlurRegion, "name" | "kind" | "strength" | "enabled">>;
+type RegionChanges = Partial<Pick<BlurRegion, "name" | "kind" | "strength" | "padding" | "enabled">>;
 
 export const regionIcons = { face: ScanFace, plate: RectangleEllipsis, object: Box };
 
@@ -13,6 +13,8 @@ type RegionInspectorProps = {
   time: number;
   duration: number;
   detectionNotice: string;
+  hiddenOutlines: ReadonlySet<string>;
+  onToggleOutline: (id: string) => void;
   onAdd: () => void;
   onSelect: (id: string) => void;
   onToggle: (id: string) => void;
@@ -52,7 +54,8 @@ function TimeField({ label, value, max, onCommit }: {
 }
 
 export function RegionInspector({
-  regions, selected, time, duration, detectionNotice, onAdd, onSelect, onToggle, onChange,
+  regions, selected, time, duration, detectionNotice, hiddenOutlines, onToggleOutline,
+  onAdd, onSelect, onToggle, onChange,
   onTrim, onKeyframe, onDelete,
 }: RegionInspectorProps) {
   const [filter, setFilter] = useState<RegionKind | "all">("all");
@@ -99,6 +102,8 @@ export function RegionInspector({
           {visible.map((region) => {
             const Icon = regionIcons[region.kind];
             const name = region.name || regionKinds[region.kind];
+            const outlineVisible = !hiddenOutlines.has(region.id);
+            const outlineAction = outlineVisible ? "Hide outline" : "Show outline";
             return (
               <li className="region-row" data-selected={region.id === selected?.id || undefined} key={region.id}>
                 <button
@@ -108,6 +113,15 @@ export function RegionInspector({
                 >
                   <span className="region-kind" data-kind={region.kind}><Icon size={15} /></span>
                   <span>{name}</span>
+                </button>
+                <button
+                  className="icon-control region-outline-control"
+                  aria-label={`${outlineAction} for ${name}`}
+                  title={outlineAction}
+                  data-hidden={!outlineVisible || undefined}
+                  onClick={() => onToggleOutline(region.id)}
+                >
+                  <SquareDashed size={16} />
                 </button>
                 <button
                   className="icon-control region-visibility"
@@ -160,6 +174,18 @@ export function RegionInspector({
               max={100}
               value={selected.strength}
               onChange={(event) => onChange({ strength: event.currentTarget.valueAsNumber })}
+            />
+          </label>
+          <label className="field intensity-field">
+            <span><span>Blur area</span><output>{100 + (selected.padding ?? 0)}%</output></span>
+            <input
+              type="range"
+              aria-label="Blur area"
+              aria-valuetext={`${100 + (selected.padding ?? 0)}%`}
+              min={0}
+              max={100}
+              value={selected.padding ?? 0}
+              onChange={(event) => onChange({ padding: event.currentTarget.valueAsNumber })}
             />
           </label>
           <div className="properties-fields">

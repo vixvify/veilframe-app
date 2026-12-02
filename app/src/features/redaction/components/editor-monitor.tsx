@@ -1,7 +1,7 @@
 import { Eye, EyeOff, Pause, Play, Scan, SkipBack, Volume2, VolumeX } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { CSSProperties, KeyboardEvent, PointerEvent, RefObject } from "react";
-import { clamp, formatTime, getRegionBox, isInRange } from "../redaction";
+import { clamp, expandRegionBox, formatTime, getRegionBox, isInRange } from "../redaction";
 import type { BlurRegion, RegionBox } from "../redaction";
 
 type Point = { x: number; y: number };
@@ -22,6 +22,7 @@ type EditorMonitorProps = {
   original: boolean;
   regions: BlurRegion[];
   selectedId: string | null;
+  hiddenOutlines: ReadonlySet<string>;
   onDuration: (duration: number) => void;
   onTime: (time: number) => void;
   onSeek: (time: number) => void;
@@ -67,7 +68,7 @@ function adjustBox(box: RegionBox, dx: number, dy: number, resize: boolean): Reg
 }
 
 export function EditorMonitor({
-  file, player, time, duration, drawing, original, regions, selectedId,
+  file, player, time, duration, drawing, original, regions, selectedId, hiddenOutlines,
   onDuration, onTime, onSeek, onOriginal, onSelect, onDraw, onAdjust,
 }: EditorMonitorProps) {
   const monitor = useRef<HTMLDivElement>(null);
@@ -183,7 +184,11 @@ export function EditorMonitor({
     ? { width: videoSize.width * scale, height: videoSize.height * scale }
     : undefined;
   const visibleRegions = original ? [] : regions.filter((region) => isInRange(region, time));
-  const boxes = visibleRegions.map((region) => ({ region, box: getRegionBox(region, time) }));
+  const boxes = visibleRegions.map((region) => {
+    const box = getRegionBox(region, time);
+    return { region, box, mask: expandRegionBox(box, region.padding ?? 0) };
+  });
+  const outlines = boxes.filter(({ region }) => !hiddenOutlines.has(region.id));
 
   return (
     <section className="editor-panel monitor-panel" aria-label="Video preview">
@@ -243,15 +248,23 @@ export function EditorMonitor({
               onPointerCancel={(event) => finish(event, false)}
               onLostPointerCapture={(event) => finish(event, false)}
             >
-              {boxes.map(({ region, box }) => region.enabled && region.strength > 0 && (
+              {boxes.map(({ region, mask }) => region.enabled && region.strength > 0 && (
                 <div
                   key={region.id}
                   className="region-blur"
                   data-region-id={region.id}
-                  style={{ ...positionBox(box), backdropFilter: `blur(${region.strength * (frame?.width ?? 0) / 2000}px)` }}
+                  style={{ ...positionBox(mask), backdropFilter: `blur(${region.strength * (frame?.width ?? 0) / 2000}px)` }}
                 />
               ))}
-              {boxes.map(({ region, box }) => (
+              {outlines.map(({ region, box, mask }) => box !== mask && (
+                <div
+                  className="region-padding-outline"
+                  data-kind={region.kind}
+                  key={region.id}
+                  style={positionBox(mask)}
+                />
+              ))}
+              {outlines.map(({ region, box }) => (
                 <div
                   className="region-outline"
                   data-kind={region.kind}

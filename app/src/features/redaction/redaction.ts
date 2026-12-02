@@ -10,6 +10,7 @@ export type BlurRegion = {
   kind: RegionKind;
   enabled: boolean;
   strength: number;
+  padding?: number;
   start: number;
   end: number;
   keyframes: Keyframe[];
@@ -69,6 +70,21 @@ export function getRegionBox(region: BlurRegion, time: number): RegionBox {
     y: interpolate(left.box.y, right.box.y),
     width: interpolate(left.box.width, right.box.width),
     height: interpolate(left.box.height, right.box.height),
+  };
+}
+
+export function expandRegionBox(box: RegionBox, padding: number): RegionBox {
+  if (!padding) return box;
+
+  const padX = box.width * padding / 200;
+  const padY = box.height * padding / 200;
+  const x = Math.max(0, box.x - padX);
+  const y = Math.max(0, box.y - padY);
+  return {
+    x,
+    y,
+    width: Math.min(1, box.x + box.width + padX) - x,
+    height: Math.min(1, box.y + box.height + padY) - y,
   };
 }
 

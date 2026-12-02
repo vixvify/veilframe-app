@@ -1,5 +1,5 @@
-import { ArrowLeft, Download, LockKeyhole, ScanLine, SquareDashed } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { ArrowLeft, Download, LoaderCircle, LockKeyhole, ScanLine, SquareDashed } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { BrandMark } from "@/shared/components/brand-mark";
 import { EditorMonitor } from "./editor-monitor";
 import { EditorTimeline } from "./editor-timeline";
@@ -10,12 +10,30 @@ import { getDownloadUrl, isExpiredJob, processVideo, uploadVideo } from "../reda
 
 const centeredBox = { x: 0.38, y: 0.34, width: 0.24, height: 0.32 };
 
+type Task = { stage: "upload" | "detect" | "export"; progress?: number };
+
+const taskLabels: Record<Task["stage"], string> = {
+  upload: "Uploading video",
+  detect: "Analyzing video",
+  export: "Exporting MP4",
+};
+
+function startDownload(url: string) {
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "veilframe-redacted.mp4";
+  document.body.append(link);
+  link.click();
+  link.remove();
+}
+
 export function RedactionEditor({ file, onClose }: { file: File; onClose: () => void }) {
   const player = useRef<HTMLVideoElement>(null);
   const nextRegion = useRef(1);
   const [duration, setDuration] = useState(0);
   const [time, setTime] = useState(0);
   const [regions, setRegions] = useState<BlurRegion[]>([]);
+  const [hiddenOutlines, setHiddenOutlines] = useState<ReadonlySet<string>>(() => new Set());
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [drawing, setDrawing] = useState(false);
   const [original, setOriginal] = useState(false);
@@ -23,34 +41,31 @@ export function RedactionEditor({ file, onClose }: { file: File; onClose: () => 
   const activeTask = useRef<AbortController | null>(null);
   const [hasDetected, setHasDetected] = useState(false);
   const [detectionNotice, setDetectionNotice] = useState("");
-  const [taskMessage, setTaskMessage] = useState("");
+  const [task, setTask] = useState<Task | null>({ stage: "upload" });
   const [taskError, setTaskError] = useState("");
-  const [download, setDownload] = useState<{ id: string; selection: BlurRegion[] } | null>(null);
+  const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
   const selected = regions.find((region) => region.id === selectedId);
   const canExport = regions.some((region) => region.enabled && region.strength > 0);
 
-  useEffect(() => () => activeTask.current?.abort(), []);
-
-  async function runProcessing(operation: "detect" | "export") {
+  const runProcessing = useCallback(async (operation: "detect" | "export", selection: BlurRegion[] = []) => {
     if (activeTask.current) return;
     const controller = new AbortController();
     const { signal } = controller;
     activeTask.current = controller;
     setTaskError("");
-    setDownload(null);
+    setDownloadUrl(null);
 
     try {
       if (!job.current) {
-        setTaskMessage("Uploading video…");
+        setTask({ stage: "upload" });
         const upload = await uploadVideo(file, signal);
         job.current = upload.id;
       }
 
       const id = job.current;
-      const label = operation === "detect" ? "Detecting targets" : "Exporting video";
-      setTaskMessage(`${label}…`);
-      const result = await processVideo(id, operation, regions, signal, (progress) => {
-        setTaskMessage(`${label}… ${progress}%`);
+      setTask({ stage: operation, progress: 0 });
+      const result = await processVideo(id, operation, selection, signal, (progress) => {
+        setTask({ stage: operation, progress });
       });
       if (signal.aborted) return;
       if (operation === "detect") {
@@ -61,7 +76,9 @@ export function RedactionEditor({ file, onClose }: { file: File; onClose: () => 
           : "No targets were detected.";
         setDetectionNotice([summary, ...result.warnings].join(" "));
       } else {
-        setDownload({ id, selection: regions });
+        const url = getDownloadUrl(id);
+        setDownloadUrl(url);
+        startDownload(url);
       }
     } catch (error) {
       if (!signal.aborted) {
@@ -70,8 +87,26 @@ export function RedactionEditor({ file, onClose }: { file: File; onClose: () => 
       }
     } finally {
       activeTask.current = null;
-      if (!signal.aborted) setTaskMessage("");
+      if (!signal.aborted) setTask(null);
     }
+  }, [file]);
+
+  useEffect(() => {
+    // Defer the request so the Strict Mode effect probe can cancel it before uploading.
+    const kickoff = window.setTimeout(() => void runProcessing("detect"), 0);
+    return () => {
+      window.clearTimeout(kickoff);
+      activeTask.current?.abort();
+    };
+  }, [runProcessing]);
+
+  function toggleOutline(id: string) {
+    setHiddenOutlines((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
   }
 
   function seek(value: number) {
@@ -168,28 +203,34 @@ export function RedactionEditor({ file, onClose }: { file: File; onClose: () => 
             <SquareDashed size={16} />
             {drawing ? "Cancel drawing" : "Draw region"}
           </button>
+          {!task && !hasDetected && taskError && (
+            <button className="editor-button quiet-button" onClick={() => void runProcessing("detect")}>
+              <ScanLine size={16} />
+              Retry analysis
+            </button>
+          )}
           <button
             className="editor-button quiet-button"
-            disabled={!duration || Boolean(taskMessage) || hasDetected}
-            onClick={() => void runProcessing("detect")}
-          >
-            <ScanLine size={16} />
-            Detect targets
-          </button>
-          <button
-            className="editor-button quiet-button"
-            disabled={!canExport || Boolean(taskMessage)}
-            onClick={() => void runProcessing("export")}
+            disabled={!canExport || Boolean(task)}
+            onClick={() => void runProcessing("export", regions)}
           >
             <Download size={16} />
             Export MP4
           </button>
-          {download && download.selection === regions && (
-            <a className="editor-button primary-button download-button" href={getDownloadUrl(download.id)} download>
+          {downloadUrl && (
+            <a className="editor-button quiet-button download-button" href={downloadUrl} download>
               Download MP4
             </a>
           )}
-          {taskMessage && <span className="processing-message" role="status">{taskMessage}</span>}
+          {task && (
+            <div className="processing-state">
+              <span className="processing-message" role="status">
+                <LoaderCircle size={15} className="loading-spinner" aria-hidden="true" />
+                {taskLabels[task.stage]}{task.progress === undefined ? "…" : `… ${task.progress}%`}
+              </span>
+              <progress max={100} value={task.progress} aria-label={taskLabels[task.stage]} />
+            </div>
+          )}
           {taskError && <span className="processing-message processing-error" role="alert">{taskError}</span>}
         </div>
         <div className="editor-columns">
@@ -202,6 +243,7 @@ export function RedactionEditor({ file, onClose }: { file: File; onClose: () => 
             original={original}
             regions={regions}
             selectedId={selectedId}
+            hiddenOutlines={hiddenOutlines}
             onDuration={setDuration}
             onTime={setTime}
             onSeek={seek}
@@ -219,6 +261,8 @@ export function RedactionEditor({ file, onClose }: { file: File; onClose: () => 
             time={time}
             duration={duration}
             detectionNotice={detectionNotice}
+            hiddenOutlines={hiddenOutlines}
+            onToggleOutline={toggleOutline}
             onAdd={() => addRegion(centeredBox)}
             onSelect={selectRegion}
             onToggle={(id) => editRegion(id, (region) => ({ ...region, enabled: !region.enabled }))}
