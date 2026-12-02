@@ -24,10 +24,14 @@ veilframe/
 │   │   └── main.py               จุดเริ่มต้นของ API
 │   ├── pyproject.toml
 │   └── Dockerfile                FastAPI
+├── docs/architecture.md
 ├── .env.example
 ├── compose.yaml
+├── requirement.txt
 └── LICENSE
 ```
+
+อ่านการไหลของข้อมูลและหน้าที่ของแต่ละส่วนได้ใน [ภาพรวมระบบ](docs/architecture.md)
 
 ## รันเดสก์ท็อป
 
@@ -62,17 +66,17 @@ docker compose --profile preview up --build
 
 ## รัน FastAPI โดยตรงบน Windows
 
-ตัวอย่างนี้ใช้ Python 3.13 และ PyTorch สำหรับ CPU
+รันจาก root ตัวอย่างนี้ใช้ Python 3.13 และ PyTorch สำหรับ CPU ไฟล์ `requirement.txt` ติดตั้ง service พร้อม YOLO จาก `service/pyproject.toml`
 
 ```powershell
+python -m venv service\.venv
+.\service\.venv\Scripts\python -m pip install --index-url https://download.pytorch.org/whl/cpu torch torchvision
+.\service\.venv\Scripts\python -m pip install -r requirement.txt
 cd service
-python -m venv .venv
-.\.venv\Scripts\python -m pip install --index-url https://download.pytorch.org/whl/cpu torch torchvision
-.\.venv\Scripts\python -m pip install -e ".[inference]"
 .\.venv\Scripts\python -m uvicorn app.main:app --reload
 ```
 
-ถ้าต้องการวาดกรอบและส่งออกโดยไม่ใช้ YOLO ให้ติดตั้งด้วย `pip install -e .` หรือกำหนด `VEILFRAME_INSTALL_INFERENCE=0` สำหรับ Docker
+สำหรับการวาดกรอบและส่งออกเอง ให้ติดตั้งด้วย `pip install -e ./service` จาก root หรือกำหนด `VEILFRAME_INSTALL_INFERENCE=0` สำหรับ Docker
 
 ## โมเดล YOLO
 

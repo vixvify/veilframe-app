@@ -1,0 +1,3 @@
+# Run from the repository root: python -m pip install -r requirement.txt
+# For CPU-only inference, install CPU PyTorch first as shown in README.md.
+-e ./service[inference]
