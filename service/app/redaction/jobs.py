@@ -78,7 +78,8 @@ class Jobs:
             job.touched_at = monotonic()
             return {
                 "id": job.id, "phase": job.phase, "progress": job.progress,
-                "regions": job.regions, "warnings": job.warnings, "error": job.error,
+                "regions": job.regions if job.phase == "review" else [],
+                "warnings": job.warnings, "error": job.error,
             }
 
     def start(self, job_id: str, phase: Literal["detecting", "exporting"], action: Action) -> bool:

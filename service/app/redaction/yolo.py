@@ -62,7 +62,6 @@ def detect_video(job: Job, progress: Progress) -> tuple[list[Region], list[str]]
         raise ProcessingError("There are no configured YOLO models.")
     prepared = prepare_video(job)
     progress(8)
-    models = [(kind, YOLO(model_path(name), task="detect")) for kind, name in configs.items()]
     device = os.getenv("VEILFRAME_YOLO_DEVICE", "cpu")
     detection_fps = float(os.getenv("VEILFRAME_DETECTION_FPS", "8"))
     if detection_fps <= 0:
@@ -70,19 +69,27 @@ def detect_video(job: Job, progress: Progress) -> tuple[list[Region], list[str]]
     tracks: dict[tuple[Kind, int], list[list[Keyframe]]] = defaultdict(list)
     labels: dict[tuple[Kind, int], str] = {}
 
-    with av.open(str(prepared)) as video:
-        stream = video.streams.video[0]
-        rate = float(stream.average_rate or 30)
-        stride = max(1, round(rate / detection_fps))
-        interval = stride / rate
-        duration = stream.frames / rate
-        for index, frame in enumerate(video.decode(stream)):
-            if index % stride:
-                continue
-            seconds = index / rate
-            pixels = frame.to_ndarray(format="bgr24")
-            for kind, model in models:
-                result = model.track(pixels, persist=True, tracker="bytetrack.yaml", device=device, verbose=False)[0]
+    for model_index, (kind, name) in enumerate(configs.items()):
+        try:
+            model = YOLO(model_path(name), task="detect")
+        except Exception as error:
+            raise ProcessingError(f"Could not load the {MODEL_NAMES[kind].lower()} model weights.") from error
+
+        with av.open(str(prepared)) as video:
+            stream = video.streams.video[0]
+            rate = float(stream.average_rate or 30)
+            stride = max(1, round(rate / detection_fps))
+            interval = stride / rate
+            duration = stream.frames / rate
+            for index, frame in enumerate(video.decode(stream)):
+                if index % stride:
+                    continue
+                seconds = index / rate
+                result = model.track(
+                    frame.to_ndarray(format="bgr24"), persist=True,
+                    tracker="bytetrack.yaml", device=device, verbose=False,
+                )[0]
+                progress(8 + int(90 * (model_index + (index + 1) / stream.frames) / len(configs)))
                 boxes = result.boxes
                 if boxes is None or boxes.id is None:
                     continue
@@ -98,7 +105,6 @@ def detect_video(job: Job, progress: Progress) -> tuple[list[Region], list[str]]
                         segments.append([])
                     segments[-1].append(Keyframe(time=seconds, box=box))
                     labels[key] = MODEL_NAMES[kind] if kind != "object" else str(result.names[class_id]).capitalize()
-            progress(8 + int(90 * (index + 1) / stream.frames))
 
     candidates: list[Region] = []
     counts: dict[str, int] = defaultdict(int)
