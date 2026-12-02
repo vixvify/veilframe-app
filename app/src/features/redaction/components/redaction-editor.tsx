@@ -37,7 +37,7 @@ export function RedactionEditor({ file, onClose }: { file: File; onClose: () => 
     const { signal } = controller;
     activeTask.current = controller;
     setTaskError("");
-    if (operation === "export") setDownload(null);
+    setDownload(null);
 
     try {
       if (!job.current) {
