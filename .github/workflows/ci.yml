@@ -37,6 +37,8 @@ jobs:
 
   compose:
     name: Smoke test Docker Compose
+    env:
+      VEILFRAME_INSTALL_INFERENCE: "0"
     if: github.event.action == 'opened' || github.event.pull_request.merged == true
     runs-on: ubuntu-24.04
     timeout-minutes: 15

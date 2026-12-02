@@ -1,0 +1,65 @@
+from bisect import bisect_right
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, Field, model_validator
+
+Kind = Literal["face", "plate", "object"]
+Unit = Annotated[float, Field(ge=0, le=1, allow_inf_nan=False)]
+Seconds = Annotated[float, Field(ge=0, allow_inf_nan=False)]
+
+
+class Box(BaseModel):
+    x: Unit
+    y: Unit
+    width: Annotated[Unit, Field(gt=0)]
+    height: Annotated[Unit, Field(gt=0)]
+
+    @model_validator(mode="after")
+    def inside_video(self) -> "Box":
+        if self.x + self.width > 1.000001 or self.y + self.height > 1.000001:
+            raise ValueError("Region must fit within the video.")
+        return self
+
+
+class Keyframe(BaseModel):
+    time: Seconds
+    box: Box
+
+
+class Region(BaseModel):
+    id: str
+    name: str
+    kind: Kind
+    enabled: bool
+    strength: Annotated[float, Field(ge=0, le=100, allow_inf_nan=False)]
+    start: Seconds
+    end: Seconds
+    keyframes: Annotated[list[Keyframe], Field(min_length=1, max_length=100_000)]
+
+    @model_validator(mode="after")
+    def validate_timeline(self) -> "Region":
+        if self.end <= self.start:
+            raise ValueError("Region end must be after its start.")
+        if any(left.time >= right.time for left, right in zip(self.keyframes, self.keyframes[1:])):
+            raise ValueError("Keyframes must have unique, increasing times.")
+        return self
+
+    def box_at(self, seconds: float) -> Box:
+        frames = self.keyframes
+        index = bisect_right(frames, seconds, key=lambda frame: frame.time)
+        if index == 0:
+            return frames[0].box
+        if index == len(frames):
+            return frames[-1].box
+        left, right = frames[index - 1], frames[index]
+        weight = (seconds - left.time) / (right.time - left.time)
+        return Box.model_construct(
+            x=left.box.x + (right.box.x - left.box.x) * weight,
+            y=left.box.y + (right.box.y - left.box.y) * weight,
+            width=left.box.width + (right.box.width - left.box.width) * weight,
+            height=left.box.height + (right.box.height - left.box.height) * weight,
+        )
+
+
+class ExportRequest(BaseModel):
+    regions: Annotated[list[Region], Field(min_length=1, max_length=500)]

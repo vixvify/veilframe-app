@@ -1,11 +1,12 @@
-import { ArrowLeft, LockKeyhole, ScanLine, SquareDashed } from "lucide-react";
-import { useRef, useState } from "react";
+import { ArrowLeft, Download, LockKeyhole, ScanLine, SquareDashed } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { BrandMark } from "@/shared/components/brand-mark";
 import { EditorMonitor } from "./editor-monitor";
 import { EditorTimeline } from "./editor-timeline";
 import { RegionInspector } from "./region-inspector";
 import { clamp, getRegionBox, isInRange, putKeyframe, updateRegionBox } from "../redaction";
 import type { BlurRegion, RegionBox } from "../redaction";
+import { getDownloadUrl, isExpiredJob, processVideo, uploadVideo } from "../redaction.api";
 
 const centeredBox = { x: 0.38, y: 0.34, width: 0.24, height: 0.32 };
 
@@ -18,8 +19,60 @@ export function RedactionEditor({ file, onClose }: { file: File; onClose: () => 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [drawing, setDrawing] = useState(false);
   const [original, setOriginal] = useState(false);
-  const [detectionNotice, setDetectionNotice] = useState(false);
+  const job = useRef<string | null>(null);
+  const activeTask = useRef<AbortController | null>(null);
+  const [hasDetected, setHasDetected] = useState(false);
+  const [detectionNotice, setDetectionNotice] = useState("");
+  const [taskMessage, setTaskMessage] = useState("");
+  const [taskError, setTaskError] = useState("");
+  const [download, setDownload] = useState<{ id: string; selection: BlurRegion[] } | null>(null);
   const selected = regions.find((region) => region.id === selectedId);
+  const canExport = regions.some((region) => region.enabled && region.strength > 0);
+
+  useEffect(() => () => activeTask.current?.abort(), []);
+
+  async function runProcessing(operation: "detect" | "export") {
+    if (activeTask.current) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    activeTask.current = controller;
+    setTaskError("");
+    if (operation === "export") setDownload(null);
+
+    try {
+      if (!job.current) {
+        setTaskMessage("Uploading video…");
+        const upload = await uploadVideo(file, signal);
+        job.current = upload.id;
+      }
+
+      const id = job.current;
+      const label = operation === "detect" ? "Detecting targets" : "Exporting video";
+      setTaskMessage(`${label}…`);
+      const result = await processVideo(id, operation, regions, signal, (progress) => {
+        setTaskMessage(`${label}… ${progress}%`);
+      });
+      if (signal.aborted) return;
+      if (operation === "detect") {
+        setRegions((current) => [...current, ...result.regions]);
+        setHasDetected(true);
+        const summary = result.regions.length
+          ? `${result.regions.length} detected. Enable blur on the targets you want to hide.`
+          : "No targets were detected.";
+        setDetectionNotice([summary, ...result.warnings].join(" "));
+      } else {
+        setDownload({ id, selection: regions });
+      }
+    } catch (error) {
+      if (!signal.aborted) {
+        if (isExpiredJob(error)) job.current = null;
+        setTaskError(error instanceof Error ? error.message : "Video processing failed.");
+      }
+    } finally {
+      activeTask.current = null;
+      if (!signal.aborted) setTaskMessage("");
+    }
+  }
 
   function seek(value: number) {
     const video = player.current;
@@ -117,13 +170,27 @@ export function RedactionEditor({ file, onClose }: { file: File; onClose: () => 
           </button>
           <button
             className="editor-button quiet-button"
-            disabled={!duration}
-            onClick={() => setDetectionNotice(!detectionNotice)}
-            aria-expanded={detectionNotice}
+            disabled={!duration || Boolean(taskMessage) || hasDetected}
+            onClick={() => void runProcessing("detect")}
           >
             <ScanLine size={16} />
             Detect targets
           </button>
+          <button
+            className="editor-button quiet-button"
+            disabled={!canExport || Boolean(taskMessage)}
+            onClick={() => void runProcessing("export")}
+          >
+            <Download size={16} />
+            Export MP4
+          </button>
+          {download && download.selection === regions && (
+            <a className="editor-button primary-button download-button" href={getDownloadUrl(download.id)} download>
+              Download MP4
+            </a>
+          )}
+          {taskMessage && <span className="processing-message" role="status">{taskMessage}</span>}
+          {taskError && <span className="processing-message processing-error" role="alert">{taskError}</span>}
         </div>
         <div className="editor-columns">
           <EditorMonitor

@@ -248,7 +248,7 @@ export function EditorMonitor({
                   key={region.id}
                   className="region-blur"
                   data-region-id={region.id}
-                  style={{ ...positionBox(box), backdropFilter: `blur(${region.strength * 0.32}px)` }}
+                  style={{ ...positionBox(box), backdropFilter: `blur(${region.strength * (frame?.width ?? 0) / 2000}px)` }}
                 />
               ))}
               {boxes.map(({ region, box }) => (

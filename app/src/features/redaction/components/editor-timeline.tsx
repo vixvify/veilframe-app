@@ -74,9 +74,11 @@ export function EditorTimeline({ name, regions, selectedId, duration, time, onSe
                 >
                   <span>{name}</span>
                 </button>
-                {region.keyframes.filter((frame) => frame.time >= region.start && frame.time <= region.end).map((frame) => (
-                  <span key={frame.time} className="track-keyframe" style={{ left: percent(frame.time) }} />
-                ))}
+                {region.id === selectedId && region.keyframes.map((frame, index) => {
+                  const stride = Math.ceil(region.keyframes.length / 80);
+                  if (index % stride || frame.time < region.start || frame.time > region.end) return null;
+                  return <span key={frame.time} className="track-keyframe" style={{ left: percent(frame.time) }} />;
+                })}
                 <span className="track-playhead" style={{ left: percent(time) }} />
               </div>
             </div>
