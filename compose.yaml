@@ -1,6 +1,17 @@
 services:
   service:
-    build: ./service
+    build:
+      context: ./service
+      args:
+        INSTALL_INFERENCE: ${VEILFRAME_INSTALL_INFERENCE:-1}
+    environment:
+      VEILFRAME_FACE_MODEL: ${VEILFRAME_FACE_MODEL:-}
+      VEILFRAME_PLATE_MODEL: ${VEILFRAME_PLATE_MODEL:-}
+      VEILFRAME_OBJECT_MODEL: ${VEILFRAME_OBJECT_MODEL:-yolo11n.pt}
+      VEILFRAME_DETECTION_FPS: ${VEILFRAME_DETECTION_FPS:-8}
+      VEILFRAME_MAX_UPLOAD_MB: ${VEILFRAME_MAX_UPLOAD_MB:-512}
+    volumes:
+      - ./models:/models:ro
     ports:
       - "${VEILFRAME_BIND_HOST:-127.0.0.1}:${VEILFRAME_SERVICE_PORT:-8000}:8000"
     healthcheck:
@@ -17,5 +28,8 @@ services:
   app:
     profiles: [preview]
     build: ./app
+    depends_on:
+      service:
+        condition: service_started
     ports:
       - "${VEILFRAME_BIND_HOST:-127.0.0.1}:${VEILFRAME_PREVIEW_PORT:-8080}:80"

@@ -48,8 +48,15 @@ export function isInRange(region: BlurRegion, time: number) {
 
 export function getRegionBox(region: BlurRegion, time: number): RegionBox {
   const frames = region.keyframes;
-  const rightIndex = frames.findIndex((frame) => frame.time >= time);
-  if (rightIndex === -1) return frames[frames.length - 1].box;
+  let low = 0;
+  let high = frames.length;
+  while (low < high) {
+    const middle = Math.floor((low + high) / 2);
+    if (frames[middle].time < time) low = middle + 1;
+    else high = middle;
+  }
+  const rightIndex = low;
+  if (rightIndex === frames.length) return frames[frames.length - 1].box;
   if (rightIndex === 0) return frames[0].box;
 
   const left = frames[rightIndex - 1];

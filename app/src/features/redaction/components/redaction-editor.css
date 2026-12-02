@@ -151,7 +151,21 @@
 }
 
 .editing-toolbar {
+  flex-wrap: wrap;
   gap: 8px;
+}
+
+.processing-message {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.processing-error {
+  color: #ffcaca;
+}
+
+.download-button {
+  text-decoration: none;
 }
 
 .editor-button,

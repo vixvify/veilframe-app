@@ -12,7 +12,7 @@ type RegionInspectorProps = {
   selected?: BlurRegion;
   time: number;
   duration: number;
-  detectionNotice: boolean;
+  detectionNotice: string;
   onAdd: () => void;
   onSelect: (id: string) => void;
   onToggle: (id: string) => void;
@@ -78,7 +78,7 @@ export function RegionInspector({
         </button>
       </div>
       {detectionNotice && (
-        <p className="inspector-notice" role="status">Automatic detection needs the processing engine.</p>
+        <p className="inspector-notice" role="status">{detectionNotice}</p>
       )}
       <div className="target-filters" role="group" aria-label="Filter by target type">
         {([

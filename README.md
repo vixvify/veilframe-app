@@ -2,7 +2,7 @@
 
 แอปเดสก์ท็อปสำหรับเบลอใบหน้า ป้ายทะเบียน และวัตถุในวิดีโอแบบรายเป้าหมาย นำเข้าวิดีโอแล้วใช้ editor วาดกรอบ เลือกประเภท เปิดหรือปิดเบลอ ปรับความแรง และตั้งช่วงเวลาแยกกันบนไทม์ไลน์ ใช้คีย์เฟรมเปลี่ยนตำแหน่งและขนาดกรอบขณะวัตถุเคลื่อนที่ได้
 
-การเบลอในรุ่นนี้แสดงในพรีวิวบนเครื่อง FastAPI มี health check และจุดสำหรับต่อ YOLO เพื่อตรวจจับและส่งออกวิดีโอในขั้นถัดไป
+กด **Detect targets** เพื่อให้ editor ส่งไฟล์วิดีโอไปยัง FastAPI ในเครื่อง YOLO และ ByteTrack คืนกรอบพร้อมคีย์เฟรมแยกตามเป้าหมาย กรอบที่พบจะเริ่มโดยปิดเบลอไว้ เปิดเฉพาะรายการที่ต้องการแล้วกด **Export MP4** เพื่อเรนเดอร์กรอบที่เลือกและเก็บแทร็กเสียงแรกของต้นฉบับ
 
 ## โครงสร้าง
 
@@ -18,7 +18,7 @@ veilframe/
 ├── service/
 │   ├── app/
 │   │   ├── api/                  เส้นทาง FastAPI
-│   │   ├── redaction/            จุดต่อ YOLO และ pipeline
+│   │   ├── redaction/            YOLO, งานประมวลผล และ pipeline ส่งออก
 │   │   └── main.py               จุดเริ่มต้นของ API
 │   ├── pyproject.toml
 │   └── Dockerfile                FastAPI
@@ -29,7 +29,7 @@ veilframe/
 
 ## รันเดสก์ท็อป
 
-ใช้ Node.js 22.12+ และ [เครื่องมือที่ Tauri ระบุสำหรับระบบปฏิบัติการ](https://v2.tauri.app/start/prerequisites/)
+เปิด FastAPI ด้วย Docker หรือรันโดยตรงตามด้านล่าง แล้วเปิดเดสก์ท็อปจากอีกเทอร์มินัล ใช้ Node.js 22.12+ และ [เครื่องมือที่ Tauri ระบุสำหรับระบบปฏิบัติการ](https://v2.tauri.app/start/prerequisites/)
 
 ```powershell
 cd app
@@ -46,7 +46,7 @@ npm run tauri dev
 รันจาก root แล้วคัดลอก `.env.example` เป็น `.env` หากต้องการแก้ IP หรือพอร์ตที่เปิดบนเครื่อง Compose อ่าน `.env` อัตโนมัติ ค่าเริ่มต้นคือ FastAPI ที่พอร์ต 8000 และพรีวิว UI ที่พอร์ต 8080 บน `127.0.0.1`
 
 ```powershell
-Copy-Item .env.example .env
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
 docker compose up --build
 ```
 
@@ -60,16 +60,34 @@ docker compose --profile preview up --build
 
 ## รัน FastAPI โดยตรงบน Windows
 
-ใช้ Python 3.10 ขึ้นไป
+ตัวอย่างนี้ใช้ Python 3.13 และ PyTorch สำหรับ CPU
 
 ```powershell
 cd service
 python -m venv .venv
-.\.venv\Scripts\python -m pip install -e .
+.\.venv\Scripts\python -m pip install --index-url https://download.pytorch.org/whl/cpu torch torchvision
+.\.venv\Scripts\python -m pip install -e ".[inference]"
 .\.venv\Scripts\python -m uvicorn app.main:app --reload
 ```
 
-Ultralytics อยู่ใน optional extra `inference` ของ `service/pyproject.toml` โครง API นี้เปิดใช้งานได้โดยมีเพียง FastAPI และ Uvicorn เป็น dependencies หลัก
+ถ้าต้องการวาดกรอบและส่งออกโดยไม่ใช้ YOLO ให้ติดตั้งด้วย `pip install -e .` หรือกำหนด `VEILFRAME_INSTALL_INFERENCE=0` สำหรับ Docker
+
+## โมเดล YOLO
+
+`yolo11n.pt` ถูกดาวน์โหลดจาก Ultralytics เมื่อกดตรวจจับวัตถุทั่วไปครั้งแรก สำหรับใบหน้าและป้ายทะเบียน ให้ใช้ weights แบบ Ultralytics YOLO ที่ฝึกมาสำหรับงานนั้นโดยเฉพาะ สำหรับ Docker วางไฟล์ในโฟลเดอร์ `models/` ที่ root แล้วตั้งค่าใน `.env`
+
+```dotenv
+VEILFRAME_FACE_MODEL=/models/face.pt
+VEILFRAME_PLATE_MODEL=/models/plate.pt
+```
+
+เมื่อรัน FastAPI โดยตรง ให้ตั้งตัวแปรเดียวกันในเทอร์มินัลด้วย path ของไฟล์บนเครื่องก่อนเปิด Uvicorn ถ้ายังไม่มี weights เฉพาะ สามารถวาดกรอบใบหน้าและป้ายทะเบียนเองได้
+
+## การส่งไฟล์ระหว่าง editor กับ FastAPI
+
+Editor ส่ง `File` เป็น request body แบบ `application/octet-stream` ไปที่ `POST /api/redaction/jobs` แล้วเก็บ job ID ไว้ใช้เรียก `/detect` และ `/export` งานทั้งสองใช้ `GET /api/redaction/jobs/{id}` เพื่อติดตามสถานะ ส่วน `/download` ส่งไฟล์ MP4 กลับมา การส่งออกใช้กรอบและคีย์เฟรมล่าสุดที่เลือกใน editor
+
+Vite และพรีวิว Docker ส่งคำขอ `/api` ผ่าน proxy ส่วนแอป Tauri ที่ build แล้วเรียก FastAPI ผ่าน loopback โดยตรง หากเปลี่ยน `VEILFRAME_SERVICE_PORT` ให้ build แอป Tauri ใหม่เพื่อใช้พอร์ตนั้น
 
 ## สัญญาอนุญาต
 
