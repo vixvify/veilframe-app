@@ -1,16 +1,17 @@
 :root {
   font-family: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
-  color: #212620;
-  background: #f7f8f4;
+  color: #ededf1;
+  background: #111113;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
-  color-scheme: light;
-  --muted: #5f685c;
-  --line: #e6e9e0;
-  --surface: #fff;
-  --accent: #d4ef91;
-  --focus: #54742e;
+  color-scheme: dark;
+  --muted: #aaaab2;
+  --line: #333338;
+  --panel: #1b1b1e;
+  --panel-raised: #222226;
+  --accent: #e3e3e9;
+  --focus: #c7c7d2;
 }
 
 * {
@@ -47,6 +48,6 @@ button:disabled {
   height: 34px;
   place-items: center;
   border-radius: 9px;
-  color: #e0f7ae;
-  background: #283528;
+  color: #e9e9f0;
+  background: #303036;
 }

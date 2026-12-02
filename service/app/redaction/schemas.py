@@ -20,6 +20,21 @@ class Box(BaseModel):
             raise ValueError("Region must fit within the video.")
         return self
 
+    def expanded(self, padding: float) -> "Box":
+        if not padding:
+            return self
+
+        pad_x = self.width * padding / 200
+        pad_y = self.height * padding / 200
+        x = max(0.0, self.x - pad_x)
+        y = max(0.0, self.y - pad_y)
+        return Box.model_construct(
+            x=x,
+            y=y,
+            width=min(1.0, self.x + self.width + pad_x) - x,
+            height=min(1.0, self.y + self.height + pad_y) - y,
+        )
+
 
 class Keyframe(BaseModel):
     time: Seconds
@@ -32,6 +47,7 @@ class Region(BaseModel):
     kind: Kind
     enabled: bool
     strength: Annotated[float, Field(ge=0, le=100, allow_inf_nan=False)]
+    padding: Annotated[float, Field(ge=0, le=100, allow_inf_nan=False)] = 0
     start: Seconds
     end: Seconds
     keyframes: Annotated[list[Keyframe], Field(min_length=1, max_length=100_000)]

@@ -13,6 +13,8 @@
     "windows": [
       {
         "title": "Veilframe",
+        "theme": "Dark",
+        "backgroundColor": "#111113",
         "width": 1180,
         "height": 820,
         "minWidth": 480,
