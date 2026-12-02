@@ -21,7 +21,16 @@ def get_jobs(request: Request) -> Jobs:
 JobStore = Annotated[Jobs, Depends(get_jobs)]
 
 
-@router.post("", status_code=201)
+@router.post(
+    "",
+    status_code=201,
+    openapi_extra={
+        "requestBody": {
+            "required": True,
+            "content": {"application/octet-stream": {"schema": {"type": "string", "format": "binary"}}},
+        },
+    },
+)
 async def upload_video(request: Request, jobs: JobStore) -> dict:
     if request.headers.get("content-type") != "application/octet-stream":
         raise HTTPException(415, "Send the video as application/octet-stream.")

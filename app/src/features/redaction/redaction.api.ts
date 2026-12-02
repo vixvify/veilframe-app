@@ -57,7 +57,9 @@ export async function processVideo(
       signal,
       ...(operation === "export" && {
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ regions }),
+        body: JSON.stringify({
+          regions: regions.filter((region) => region.enabled && region.strength > 0),
+        }),
       }),
     });
     while (true) {
