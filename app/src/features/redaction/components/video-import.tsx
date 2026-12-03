@@ -1,19 +1,23 @@
-import { FolderOpen, LockKeyhole, Upload } from "lucide-react";
+import { Box, FolderOpen, Layers, LockKeyhole, RectangleEllipsis, ScanFace, Upload } from "lucide-react";
 import { useRef, useState } from "react";
 import type { DragEvent } from "react";
 import { BrandMark } from "@/shared/components/brand-mark";
-import { isSupportedVideo, videoAccept } from "../redaction";
+import { analysisModes, defaultAnalysisMode, isSupportedVideo, videoAccept } from "../redaction";
+import type { AnalysisMode } from "../redaction";
 
-export function VideoImport({ onOpen }: { onOpen: (file: File) => void }) {
+const modeIcons = { faces: ScanFace, objects: Box, plates: RectangleEllipsis, mixed: Layers };
+
+export function VideoImport({ onOpen }: { onOpen: (file: File, mode: AnalysisMode) => void }) {
   const input = useRef<HTMLInputElement>(null);
   const dragDepth = useRef(0);
+  const [mode, setMode] = useState<AnalysisMode>(defaultAnalysisMode);
   const [dragging, setDragging] = useState(false);
   const [error, setError] = useState("");
 
   function openFile(file?: File) {
     if (!file) return;
     if (isSupportedVideo(file)) {
-      onOpen(file);
+      onOpen(file, mode);
       return;
     }
     setError("Choose a non-empty MP4, MOV, or WebM video.");
@@ -39,6 +43,27 @@ export function VideoImport({ onOpen }: { onOpen: (file: File) => void }) {
       </header>
       <main className="import-main">
         <h1>Video redaction</h1>
+        <fieldset className="analysis-modes">
+          <legend>Analysis mode</legend>
+          <div className="analysis-mode-options">
+            {(Object.keys(analysisModes) as AnalysisMode[]).map((option) => {
+              const Icon = modeIcons[option];
+              return (
+                <label className="analysis-mode-option" key={option} title={`Analyze ${analysisModes[option].subject}`}>
+                  <input
+                    type="radio"
+                    name="analysis-mode"
+                    value={option}
+                    checked={mode === option}
+                    onChange={() => setMode(option)}
+                  />
+                  <Icon size={17} aria-hidden="true" />
+                  {analysisModes[option].label}
+                </label>
+              );
+            })}
+          </div>
+        </fieldset>
         <input
           ref={input}
           type="file"

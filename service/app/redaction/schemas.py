@@ -77,5 +77,10 @@ class Region(BaseModel):
         )
 
 
+class DetectRequest(BaseModel):
+    kinds: Annotated[tuple[Kind, ...], Field(min_length=1, max_length=3)] = ("face", "plate", "object")
+
+
 class ExportRequest(BaseModel):
     regions: Annotated[list[Region], Field(min_length=1, max_length=500)]
+    source_name: Annotated[str | None, Field(max_length=255)] = None

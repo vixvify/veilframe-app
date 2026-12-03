@@ -8,16 +8,23 @@ from time import monotonic
 from typing import Callable, Literal
 from uuid import uuid4
 
-from app.redaction.schemas import Region
+from app.redaction.schemas import Kind, Region
 
 log = logging.getLogger(__name__)
 Phase = Literal["ready", "detecting", "review", "exporting", "complete", "failed"]
 BUSY = {"detecting", "exporting"}
 TTL = 2 * 60 * 60
+DEFAULT_DOWNLOAD_NAME = "veilframe-redacted.mp4"
 
 
 class ProcessingError(RuntimeError):
     """A processing error that can be displayed in the editor."""
+
+
+@dataclass
+class DetectionResult:
+    regions: list[Region] = field(default_factory=list)
+    unavailable_models: dict[Kind, str] = field(default_factory=dict)
 
 
 @dataclass
@@ -26,9 +33,9 @@ class Job:
     folder: Path
     phase: Phase = "ready"
     progress: int = 0
-    regions: list[Region] = field(default_factory=list)
-    warnings: list[str] = field(default_factory=list)
+    detection: DetectionResult = field(default_factory=DetectionResult)
     error: str | None = None
+    download_name: str = DEFAULT_DOWNLOAD_NAME
     touched_at: float = field(default_factory=monotonic)
 
     @property
@@ -41,7 +48,7 @@ class Job:
 
 
 Progress = Callable[[int], None]
-Action = Callable[[Job, Progress], tuple[list[Region], list[str]] | None]
+Action = Callable[[Job, Progress], DetectionResult | str]
 
 
 class Jobs:
@@ -78,8 +85,10 @@ class Jobs:
             job.touched_at = monotonic()
             return {
                 "id": job.id, "phase": job.phase, "progress": job.progress,
-                "regions": job.regions if job.phase == "review" else [],
-                "warnings": job.warnings, "error": job.error,
+                "regions": job.detection.regions if job.phase == "review" else [],
+                "warnings": list(job.detection.unavailable_models.values()),
+                "unavailable_models": job.detection.unavailable_models,
+                "error": job.error,
             }
 
     def start(self, job_id: str, phase: Literal["detecting", "exporting"], action: Action) -> bool:
@@ -108,16 +117,18 @@ class Jobs:
                 job.touched_at = monotonic()
             return
         with self.lock:
-            if result is not None:
-                job.regions, job.warnings = result
+            if isinstance(result, DetectionResult):
+                job.detection = result
+            else:
+                job.download_name = result
             job.phase = "review" if phase == "detecting" else "complete"
             job.progress = 100
             job.touched_at = monotonic()
 
-    def download(self, job_id: str) -> Path | None:
+    def download(self, job_id: str) -> tuple[Path, str] | None:
         with self.lock:
             job = self.jobs.get(job_id)
             if job is None or job.phase != "complete":
                 return None
             job.touched_at = monotonic()
-            return job.output
+            return job.output, job.download_name

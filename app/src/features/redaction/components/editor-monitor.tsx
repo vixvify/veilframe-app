@@ -1,4 +1,4 @@
-import { Eye, EyeOff, Pause, Play, Scan, SkipBack, Volume2, VolumeX } from "lucide-react";
+import { Eye, EyeOff, LoaderCircle, Pause, Play, Scan, SkipBack, Volume2, VolumeX } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { CSSProperties, KeyboardEvent, PointerEvent, RefObject } from "react";
 import { clamp, expandRegionBox, formatTime, getRegionBox, isInRange } from "../redaction";
@@ -23,6 +23,7 @@ type EditorMonitorProps = {
   regions: BlurRegion[];
   selectedId: string | null;
   hiddenOutlines: ReadonlySet<string>;
+  analysis: { subject: string; progress: number | null } | null;
   onDuration: (duration: number) => void;
   onTime: (time: number) => void;
   onSeek: (time: number) => void;
@@ -68,7 +69,7 @@ function adjustBox(box: RegionBox, dx: number, dy: number, resize: boolean): Reg
 }
 
 export function EditorMonitor({
-  file, player, time, duration, drawing, original, regions, selectedId, hiddenOutlines,
+  file, player, time, duration, drawing, original, regions, selectedId, hiddenOutlines, analysis,
   onDuration, onTime, onSeek, onOriginal, onSelect, onDraw, onAdjust,
 }: EditorMonitorProps) {
   const monitor = useRef<HTMLDivElement>(null);
@@ -295,7 +296,25 @@ export function EditorMonitor({
           )}
         </div>
         {drawing && <p className="monitor-message" role="status">Drag a box around the target.</p>}
-        {!frame && !error && <p className="monitor-message" role="status">Loading video…</p>}
+        {analysis && (
+          <div className="analysis-overlay">
+            <div className="analysis-card">
+              <span className="analysis-spinner">
+                <LoaderCircle size={26} className="loading-spinner" aria-hidden="true" />
+              </span>
+              <div className="analysis-status" role="status">
+                <strong>{analysis.progress === null ? "Uploading video" : `Analyzing ${analysis.subject}`}</strong>
+                <span>
+                  {analysis.progress === null
+                    ? `Preparing to analyze ${analysis.subject}`
+                    : analysis.progress === 0 ? "Preparing video and models" : `${analysis.progress}% complete`}
+                </span>
+              </div>
+              <progress value={analysis.progress || undefined} max={100} aria-label="Analysis progress" />
+            </div>
+          </div>
+        )}
+        {!frame && !error && !analysis && <p className="monitor-message" role="status">Loading video…</p>}
         {error && <p className="monitor-message" role="alert">{error}</p>}
       </div>
       <div className="transport">

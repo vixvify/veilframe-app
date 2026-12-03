@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { RedactionEditor } from "./redaction-editor";
 import { VideoImport } from "./video-import";
+import type { AnalysisMode } from "../redaction";
 import "./redaction-editor.css";
 
 export function RedactionWorkspace() {
-  const [file, setFile] = useState<File | null>(null);
+  const [video, setVideo] = useState<{ file: File; mode: AnalysisMode } | null>(null);
 
   useEffect(() => {
     function preventFileNavigation(event: DragEvent) {
@@ -19,7 +20,7 @@ export function RedactionWorkspace() {
     };
   }, []);
 
-  return file
-    ? <RedactionEditor file={file} onClose={() => setFile(null)} />
-    : <VideoImport onOpen={setFile} />;
+  return video
+    ? <RedactionEditor file={video.file} initialMode={video.mode} onClose={() => setVideo(null)} />
+    : <VideoImport onOpen={(file, mode) => setVideo({ file, mode })} />;
 }

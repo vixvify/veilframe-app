@@ -5,7 +5,7 @@ from tempfile import gettempdir
 
 import av
 
-from app.redaction.jobs import Job, ProcessingError, Progress
+from app.redaction.jobs import DetectionResult, Job, ProcessingError, Progress
 from app.redaction.pipeline import prepare_video
 from app.redaction.schemas import Box, Keyframe, Kind, Region
 
@@ -13,24 +13,28 @@ DEFAULT_OBJECT_MODEL = "yolo11n.pt"
 MODEL_NAMES: dict[Kind, str] = {"face": "Face", "plate": "License plate", "object": "Object"}
 
 
-def configured_models() -> tuple[dict[Kind, str], list[str]]:
+def configured_models(kinds: frozenset[Kind]) -> tuple[dict[Kind, str], dict[Kind, str]]:
     models: dict[Kind, str] = {}
-    warnings = []
-    for kind, variable, default in (
-        ("face", "VEILFRAME_FACE_MODEL", ""),
-        ("plate", "VEILFRAME_PLATE_MODEL", ""),
-        ("object", "VEILFRAME_OBJECT_MODEL", DEFAULT_OBJECT_MODEL),
-    ):
+    unavailable: dict[Kind, str] = {}
+    settings: dict[Kind, tuple[str, str]] = {
+        "face": ("VEILFRAME_FACE_MODEL", ""),
+        "plate": ("VEILFRAME_PLATE_MODEL", ""),
+        "object": ("VEILFRAME_OBJECT_MODEL", DEFAULT_OBJECT_MODEL),
+    }
+    for kind, (variable, default) in settings.items():
+        if kind not in kinds:
+            continue
         source = os.getenv(variable, default).strip()
-        if not source or (source != DEFAULT_OBJECT_MODEL and not Path(source).is_file()):
-            warnings.append(f"{MODEL_NAMES[kind]} model is unavailable. You can draw these regions manually.")
+        is_default_object = kind == "object" and source == DEFAULT_OBJECT_MODEL
+        if not source or (not is_default_object and not Path(source).is_file()):
+            unavailable[kind] = f"{MODEL_NAMES[kind]} model is unavailable. Check {variable}."
         else:
             models[kind] = source
-    return models, warnings
+    return models, unavailable
 
 
-def model_path(name: str) -> str:
-    if name != DEFAULT_OBJECT_MODEL:
+def model_path(kind: Kind, name: str) -> str:
+    if kind != "object" or name != DEFAULT_OBJECT_MODEL:
         return name
     cache = Path(os.getenv("VEILFRAME_MODEL_CACHE", str(Path(gettempdir()) / "veilframe-models")))
     cache.mkdir(parents=True, exist_ok=True)
@@ -51,15 +55,16 @@ def padded_box(x0: float, y0: float, x1: float, y1: float) -> Box | None:
     return Box(x=left, y=top, width=right - left, height=bottom - top)
 
 
-def detect_video(job: Job, progress: Progress) -> tuple[list[Region], list[str]]:
+def detect_video(job: Job, progress: Progress, kinds: frozenset[Kind]) -> DetectionResult:
+    configs, unavailable = configured_models(kinds)
+    if not configs:
+        return DetectionResult(unavailable_models=unavailable)
+
     try:
         from ultralytics import YOLO
     except ImportError as error:
         raise ProcessingError("Install the service with the inference extra to use YOLO.") from error
 
-    configs, warnings = configured_models()
-    if not configs:
-        raise ProcessingError("There are no configured YOLO models.")
     prepared = prepare_video(job)
     progress(8)
     device = os.getenv("VEILFRAME_YOLO_DEVICE", "cpu")
@@ -71,7 +76,7 @@ def detect_video(job: Job, progress: Progress) -> tuple[list[Region], list[str]]
 
     for model_index, (kind, name) in enumerate(configs.items()):
         try:
-            model = YOLO(model_path(name), task="detect")
+            model = YOLO(model_path(kind, name), task="detect")
         except Exception as error:
             raise ProcessingError(f"Could not load the {MODEL_NAMES[kind].lower()} model weights.") from error
 
@@ -107,15 +112,17 @@ def detect_video(job: Job, progress: Progress) -> tuple[list[Region], list[str]]
                     labels[key] = MODEL_NAMES[kind] if kind != "object" else str(result.names[class_id]).capitalize()
 
     candidates: list[Region] = []
-    counts: dict[str, int] = defaultdict(int)
+    counts: dict[tuple[Kind, str], int] = defaultdict(int)
+    kind_counts: dict[Kind, int] = defaultdict(int)
     for key, segments in tracks.items():
         kind, _ = key
         label = labels[key]
         for frames in segments:
-            counts[label] += 1
+            counts[kind, label] += 1
+            kind_counts[kind] += 1
             candidates.append(Region(
-                id=f"detected-{len(candidates) + 1}",
-                name=f"{label} {counts[label]}",
+                id=f"detected-{kind}-{kind_counts[kind]}",
+                name=f"{label} {counts[kind, label]}",
                 kind=kind,
                 enabled=False,
                 strength=60,
@@ -123,5 +130,5 @@ def detect_video(job: Job, progress: Progress) -> tuple[list[Region], list[str]]
                 end=min(duration, frames[-1].time + interval),
                 keyframes=frames,
             ))
-    return candidates, warnings
+    return DetectionResult(regions=candidates, unavailable_models=unavailable)
 
