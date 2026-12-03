@@ -52,6 +52,71 @@
   letter-spacing: -0.055em;
 }
 
+.analysis-modes {
+  min-width: 0;
+  margin: 0 0 16px;
+  padding: 0;
+  border: 0;
+}
+
+.analysis-modes legend {
+  margin-bottom: 8px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.analysis-mode-options {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.analysis-mode-option {
+  display: flex;
+  position: relative;
+  min-height: 44px;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: #d6d6dd;
+  background: var(--panel);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.analysis-mode-option input {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.analysis-mode-option svg {
+  flex: none;
+}
+
+.analysis-mode-option:hover {
+  background: var(--panel-raised);
+}
+
+.analysis-mode-option:has(input:checked) {
+  border-color: #9999a6;
+  background: #333339;
+  color: #f4f4f7;
+}
+
+.analysis-mode-option:has(input:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+
 .import-drop {
   display: grid;
   min-height: 345px;
@@ -137,6 +202,33 @@
 .editing-toolbar {
   flex-wrap: wrap;
   gap: 8px;
+}
+
+.editor-mode {
+  display: inline-flex;
+  min-height: 33px;
+  align-items: center;
+  gap: 8px;
+  padding-left: 9px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  color: var(--muted);
+  background: var(--panel);
+  font-size: 12px;
+}
+
+.editor-mode select {
+  align-self: stretch;
+  padding: 4px 7px;
+  border: 0;
+  border-left: 1px solid var(--line);
+  border-radius: 0 6px 6px 0;
+  color: #f0f0f4;
+  background: var(--panel-raised);
+}
+
+.editor-mode select:enabled {
+  cursor: pointer;
 }
 
 .processing-state {
@@ -411,8 +503,65 @@
   background: #e5e5ec24;
 }
 
+.analysis-overlay {
+  position: absolute;
+  z-index: 3;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 14px;
+  background: #08080ab5;
+  pointer-events: none;
+}
+
+.analysis-card {
+  display: grid;
+  width: min(100%, 330px);
+  justify-items: center;
+  gap: 12px;
+  padding: 22px;
+  border: 1px solid #51515b;
+  border-radius: 12px;
+  background: #202024;
+  box-shadow: 0 12px 38px #0007;
+  text-align: center;
+}
+
+.analysis-spinner {
+  display: grid;
+  width: 49px;
+  height: 49px;
+  place-items: center;
+  border: 1px solid #54545d;
+  border-radius: 12px;
+  color: var(--accent);
+  background: #303037;
+}
+
+.analysis-status {
+  display: grid;
+  gap: 5px;
+}
+
+.analysis-status strong {
+  color: #f3f3f6;
+  font-size: 16px;
+}
+
+.analysis-status span {
+  color: #c4c4ce;
+  font-size: 12px;
+}
+
+.analysis-card progress {
+  width: 100%;
+  height: 9px;
+  accent-color: var(--accent);
+}
+
 .monitor-message {
   position: absolute;
+  z-index: 4;
   right: 12px;
   bottom: 9px;
   left: 12px;
@@ -809,6 +958,10 @@
 }
 
 @media (max-width: 540px) {
+  .analysis-mode-options {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .editor-topbar {
     grid-template-columns: auto minmax(0, 1fr);
   }

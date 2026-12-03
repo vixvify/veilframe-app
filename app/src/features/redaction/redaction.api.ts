@@ -1,4 +1,8 @@
-import type { BlurRegion } from "./redaction";
+import type { BlurRegion, RegionKind } from "./redaction";
+
+export type VideoOperation =
+  | { type: "detect"; kinds: readonly RegionKind[] }
+  | { type: "export"; regions: readonly BlurRegion[]; sourceName: string };
 
 declare const __VEILFRAME_SERVICE_PORT__: string;
 
@@ -6,7 +10,7 @@ type JobStatus = {
   phase: "ready" | "detecting" | "review" | "exporting" | "complete" | "failed";
   progress: number;
   regions: BlurRegion[];
-  warnings: string[];
+  unavailable_models?: Partial<Record<RegionKind, string>>;
   error: string | null;
 };
 
@@ -45,27 +49,30 @@ export function uploadVideo(file: File, signal: AbortSignal) {
 
 export async function processVideo(
   id: string,
-  operation: "detect" | "export",
-  regions: BlurRegion[],
+  operation: VideoOperation,
   signal: AbortSignal,
   onProgress: (progress: number) => void,
 ) {
   const job = `${jobsPath}/${id}`;
+  const payload = operation.type === "detect"
+    ? { kinds: operation.kinds }
+    : {
+        regions: operation.regions.filter((region) => region.enabled && region.strength > 0),
+        source_name: operation.sourceName,
+      };
+  const completedPhase = operation.type === "detect" ? "review" : "complete";
+
   try {
-    await request(`${job}/${operation}`, {
+    await request(`${job}/${operation.type}`, {
       method: "POST",
       signal,
-      ...(operation === "export" && {
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          regions: regions.filter((region) => region.enabled && region.strength > 0),
-        }),
-      }),
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
     });
     while (true) {
       const status = await request<JobStatus>(job, { signal });
       onProgress(status.progress);
-      if (status.phase === "review" || status.phase === "complete") return status;
+      if (status.phase === completedPhase) return status;
       if (status.phase === "failed") throw new Error(status.error ?? "Video processing failed.");
       await new Promise((resolve) => window.setTimeout(resolve, 600));
     }

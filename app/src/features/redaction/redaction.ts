@@ -1,4 +1,18 @@
 export type RegionKind = "face" | "plate" | "object";
+export type AnalysisMode = "faces" | "objects" | "plates" | "mixed";
+
+export const defaultAnalysisMode: AnalysisMode = "faces";
+
+export const analysisModes: Record<AnalysisMode, {
+  label: string;
+  subject: string;
+  kinds: readonly RegionKind[];
+}> = {
+  faces: { label: "Faces", subject: "faces", kinds: ["face"] },
+  objects: { label: "Objects", subject: "objects", kinds: ["object"] },
+  plates: { label: "License plates", subject: "license plates", kinds: ["plate"] },
+  mixed: { label: "Mixed", subject: "faces, objects, and plates", kinds: ["face", "object", "plate"] },
+};
 
 export type RegionBox = { x: number; y: number; width: number; height: number };
 
@@ -8,6 +22,7 @@ export type BlurRegion = {
   id: string;
   name: string;
   kind: RegionKind;
+  detectedKind?: RegionKind;
   enabled: boolean;
   strength: number;
   padding?: number;

@@ -59,7 +59,9 @@ export function RegionInspector({
   onTrim, onKeyframe, onDelete,
 }: RegionInspectorProps) {
   const [filter, setFilter] = useState<RegionKind | "all">("all");
-  const visible = regions.filter((region) => filter === "all" || region.kind === filter);
+  const kinds = new Set(regions.map((region) => region.kind));
+  const activeFilter = kinds.size > 1 && filter !== "all" && kinds.has(filter) ? filter : "all";
+  const visible = regions.filter((region) => activeFilter === "all" || region.kind === activeFilter);
   const hasKeyframe = selected?.keyframes.some((frame) => Math.abs(frame.time - time) < 0.01);
   const removableKeyframe = hasKeyframe && selected && selected.keyframes.length > 1;
 
@@ -83,20 +85,22 @@ export function RegionInspector({
       {detectionNotice && (
         <p className="inspector-notice" role="status">{detectionNotice}</p>
       )}
-      <div className="target-filters" role="group" aria-label="Filter by target type">
-        {([
-          ["all", "All"], ["face", "Faces"], ["plate", "Plates"], ["object", "Objects"],
-        ] as const).map(([id, label]) => (
-          <button
-            key={id}
-            className="filter-button"
-            aria-pressed={filter === id}
-            onClick={() => setFilter(id)}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      {kinds.size > 1 && (
+        <div className="target-filters" role="group" aria-label="Filter by target type">
+          {([
+            ["all", "All"], ["face", "Faces"], ["plate", "Plates"], ["object", "Objects"],
+          ] as const).filter(([id]) => id === "all" || kinds.has(id)).map(([id, label]) => (
+            <button
+              key={id}
+              className="filter-button"
+              aria-pressed={activeFilter === id}
+              onClick={() => setFilter(id)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
       {visible.length ? (
         <ul className="region-list">
           {visible.map((region) => {
