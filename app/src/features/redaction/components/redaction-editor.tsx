@@ -121,7 +121,7 @@ export function RedactionEditor({
     [],
   );
 
-  const { task, taskError, downloadUrl, runProcessing, clearResult } =
+  const { task, taskError, downloadUrl, runProcessing, clearResult, cancel } =
     useVideoProcessing(file, initialKinds, onDetection);
   const modeConfig = analysisModes[mode];
   const regions = allRegions.filter(
@@ -151,6 +151,7 @@ export function RedactionEditor({
 
   async function closeProject() {
     setClosing(true);
+    cancel();
     try {
       await flush();
       onClose();
@@ -277,7 +278,7 @@ export function RedactionEditor({
           On this device
         </div>
       </header>
-      <main className="editor-main">
+      <main className="editor-main" inert={closing}>
         <div className="editing-toolbar" aria-label="Editing tools">
           <label className="editor-mode">
             <span>Analysis mode</span>

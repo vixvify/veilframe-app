@@ -24,6 +24,7 @@
 
 ## Features
 
+- **Local projects.** Reopen recent videos from the home screen and continue from saved detections, blur settings, and timeline edits.
 - **Automatic detection.** Analyze faces, license plates, objects, or all three. Veilframe tracks detected targets as they move.
 - **Selective blur.** Enable blur for individual targets or draw a custom region. Adjust blur width, height, and strength independently.
 - **Timeline editing.** Drag clip edges to set the blur interval and use keyframes to refine a region as the subject moves.
@@ -42,6 +43,8 @@ The Windows x64 installer includes the processing runtime and starts it with the
 3. Select a target to adjust **Blur width**, **Blur height**, and **Blur strength**.
 4. Drag either edge of its clip in the **Timeline** to set when the blur starts or ends. You can also enter an exact time in **Start (s)** or **End (s)**.
 5. Click **Export MP4**. The download starts automatically with `-blur.mp4` appended to the original base name.
+
+Back to projects saves the current edits before returning home. Each project stores a copy of the source video in the app’s local data, so you can reopen it after moving the original file. The browser preview keeps projects in its own browser profile.
 
 ## Run from source
 

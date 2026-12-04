@@ -93,5 +93,10 @@ export function useVideoProcessing(file: File, initialKinds: readonly RegionKind
     setDownloadUrl(null);
   }
 
-  return { task, taskError, downloadUrl, runProcessing, clearResult };
+  function cancel() {
+    activeTask.current?.abort();
+    setTask(null);
+  }
+
+  return { task, taskError, downloadUrl, runProcessing, clearResult, cancel };
 }
