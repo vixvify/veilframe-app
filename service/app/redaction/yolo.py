@@ -1,4 +1,9 @@
+from __future__ import annotations
+
 from collections import defaultdict
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import TYPE_CHECKING, Callable
 
 import av
 
@@ -8,11 +13,28 @@ from app.redaction.pipeline import DEFAULT_FRAME_RATE, PREPARED_PROGRESS, prepar
 from app.redaction.schemas import DEFAULT_BLUR_STRENGTH, Box, Keyframe, Kind, Region
 from app.settings import Settings
 
+if TYPE_CHECKING:
+    from ultralytics import YOLO
+
 DETECTION_PROGRESS_RANGE = 90
 DETECTION_BOX_PADDING = 0.08
 TRACKER_CONFIG = "bytetrack.yaml"
 MIN_TRACK_GAP_SECONDS = 0.45
 TRACK_GAP_SAMPLES = 2.5
+
+
+@dataclass
+class Track:
+    label: str
+    segments: list[list[Keyframe]] = field(default_factory=list)
+
+    def append(self, frame: Keyframe, gap: float) -> None:
+        if not self.segments or frame.time - self.segments[-1][-1].time > gap:
+            self.segments.append([frame])
+        elif frame.time == self.segments[-1][-1].time:
+            self.segments[-1][-1] = frame
+        else:
+            self.segments[-1].append(frame)
 
 
 def padded_box(x0: float, y0: float, x1: float, y1: float) -> Box | None:
@@ -27,6 +49,60 @@ def padded_box(x0: float, y0: float, x1: float, y1: float) -> Box | None:
     return Box(x=left, y=top, width=right - left, height=bottom - top)
 
 
+def track_video(
+    model: YOLO, video_path: Path, kind: Kind, settings: Settings, progress: Callable[[float], None],
+) -> list[Region]:
+    tracks: dict[int, Track] = {}
+    with av.open(str(video_path)) as video:
+        stream = video.streams.video[0]
+        rate = float(stream.average_rate or DEFAULT_FRAME_RATE)
+        stride = max(1, round(rate / settings.detection_fps))
+        interval = stride / rate
+        duration = stream.frames / rate
+        track_gap = max(MIN_TRACK_GAP_SECONDS, interval * TRACK_GAP_SAMPLES)
+
+        for index, frame in enumerate(video.decode(stream)):
+            if index % stride:
+                continue
+            seconds = index / rate
+            result = model.track(
+                frame.to_ndarray(format="bgr24"), persist=True,
+                tracker=TRACKER_CONFIG, device=settings.yolo_device, verbose=False,
+            )[0]
+            progress((index + 1) / stream.frames)
+            boxes = result.boxes
+            if boxes is None or boxes.id is None:
+                continue
+            for track_id, class_id, coordinates in zip(
+                boxes.id.int().tolist(), boxes.cls.int().tolist(), boxes.xyxyn.tolist()
+            ):
+                box = padded_box(*coordinates)
+                if box is None:
+                    continue
+                track = tracks.get(track_id)
+                if track is None:
+                    label = str(result.names[class_id]).capitalize() if kind == "object" else MODEL_NAMES[kind]
+                    track = tracks[track_id] = Track(label)
+                track.append(Keyframe(time=seconds, box=box), track_gap)
+
+    candidates: list[Region] = []
+    counts: dict[str, int] = defaultdict(int)
+    for track in tracks.values():
+        for frames in track.segments:
+            counts[track.label] += 1
+            candidates.append(Region(
+                id=f"detected-{kind}-{len(candidates) + 1}",
+                name=f"{track.label} {counts[track.label]}",
+                kind=kind,
+                enabled=False,
+                strength=DEFAULT_BLUR_STRENGTH,
+                start=frames[0].time,
+                end=min(duration, frames[-1].time + interval),
+                keyframes=frames,
+            ))
+    return candidates
+
+
 def detect_video(job: Job, progress: Progress, kinds: frozenset[Kind], settings: Settings) -> DetectionResult:
     configs, unavailable = configured_models(kinds, settings)
     if not configs:
@@ -39,70 +115,23 @@ def detect_video(job: Job, progress: Progress, kinds: frozenset[Kind], settings:
 
     prepared = prepare_video(job)
     progress(PREPARED_PROGRESS)
-    tracks: dict[tuple[Kind, int], list[list[Keyframe]]] = defaultdict(list)
-    labels: dict[tuple[Kind, int], str] = {}
-
-    for model_index, (kind, name) in enumerate(configs.items()):
+    candidates: list[Region] = []
+    for model_index, (kind, source) in enumerate(configs.items()):
+        subject = MODEL_NAMES[kind].lower()
         try:
-            path = model_path(name, settings.model_cache)
+            path = model_path(source, settings.model_cache)
         except OSError:
-            unavailable[kind] = f"Could not download the {MODEL_NAMES[kind].lower()} model. Check your connection and retry."
+            unavailable[kind] = f"Could not download the {subject} model. Check your connection and retry."
             continue
         try:
             model = YOLO(path, task="detect")
         except Exception as error:
-            raise ProcessingError(f"Could not load the {MODEL_NAMES[kind].lower()} model weights.") from error
+            raise ProcessingError(f"Could not load the {subject} model weights.") from error
 
-        with av.open(str(prepared)) as video:
-            stream = video.streams.video[0]
-            rate = float(stream.average_rate or DEFAULT_FRAME_RATE)
-            stride = max(1, round(rate / settings.detection_fps))
-            interval = stride / rate
-            track_gap = max(MIN_TRACK_GAP_SECONDS, interval * TRACK_GAP_SAMPLES)
-            duration = stream.frames / rate
-            for index, frame in enumerate(video.decode(stream)):
-                if index % stride:
-                    continue
-                seconds = index / rate
-                result = model.track(
-                    frame.to_ndarray(format="bgr24"), persist=True,
-                    tracker=TRACKER_CONFIG, device=settings.yolo_device, verbose=False,
-                )[0]
-                progress(PREPARED_PROGRESS + int(DETECTION_PROGRESS_RANGE * (model_index + (index + 1) / stream.frames) / len(configs)))
-                boxes = result.boxes
-                if boxes is None or boxes.id is None:
-                    continue
-                for track_id, class_id, coordinates in zip(
-                    boxes.id.int().tolist(), boxes.cls.int().tolist(), boxes.xyxyn.tolist()
-                ):
-                    box = padded_box(*coordinates)
-                    if box is None:
-                        continue
-                    key = kind, track_id
-                    segments = tracks[key]
-                    if not segments or seconds - segments[-1][-1].time > track_gap:
-                        segments.append([])
-                    segments[-1].append(Keyframe(time=seconds, box=box))
-                    labels[key] = MODEL_NAMES[kind] if kind != "object" else str(result.names[class_id]).capitalize()
+        def report_model_progress(fraction: float) -> None:
+            progress(PREPARED_PROGRESS + int(DETECTION_PROGRESS_RANGE * (model_index + fraction) / len(configs)))
 
-    candidates: list[Region] = []
-    counts: dict[tuple[Kind, str], int] = defaultdict(int)
-    kind_counts: dict[Kind, int] = defaultdict(int)
-    for key, segments in tracks.items():
-        kind, _ = key
-        label = labels[key]
-        for frames in segments:
-            counts[kind, label] += 1
-            kind_counts[kind] += 1
-            candidates.append(Region(
-                id=f"detected-{kind}-{kind_counts[kind]}",
-                name=f"{label} {counts[kind, label]}",
-                kind=kind,
-                enabled=False,
-                strength=DEFAULT_BLUR_STRENGTH,
-                start=frames[0].time,
-                end=min(duration, frames[-1].time + interval),
-                keyframes=frames,
-            ))
+        candidates.extend(track_video(model, prepared, kind, settings, report_model_progress))
     return DetectionResult(regions=candidates, unavailable_models=unavailable)
+
 
