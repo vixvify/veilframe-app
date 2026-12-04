@@ -79,10 +79,11 @@ def track_video(
                 box = padded_box(*coordinates)
                 if box is None:
                     continue
+                label = str(result.names[class_id]).capitalize() if kind == "object" else MODEL_NAMES[kind]
                 track = tracks.get(track_id)
                 if track is None:
-                    label = str(result.names[class_id]).capitalize() if kind == "object" else MODEL_NAMES[kind]
                     track = tracks[track_id] = Track(label)
+                track.label = label
                 track.append(Keyframe(time=seconds, box=box), track_gap)
 
     candidates: list[Region] = []

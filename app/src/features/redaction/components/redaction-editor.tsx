@@ -211,7 +211,7 @@ export function RedactionEditor({
       {
         id,
         name: `Region ${index}`,
-        kind: "face",
+        kind: modeConfig.kinds[0],
         enabled: true,
         strength: defaultBlurStrength,
         start: 0,
@@ -436,6 +436,7 @@ export function RedactionEditor({
               setRegions((current) =>
                 current.filter((region) => region.id !== selectedId),
               );
+              setHiddenOutlines((current) => new Set([...current].filter((id) => id !== selectedId)));
               setSelectedId(null);
             }}
           />
