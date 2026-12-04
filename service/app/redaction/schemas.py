@@ -4,6 +4,9 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, Field, model_validator
 
 Kind = Literal["face", "plate", "object"]
+Phase = Literal["ready", "detecting", "review", "exporting", "complete", "failed"]
+ActivePhase = Literal["detecting", "exporting"]
+DEFAULT_BLUR_STRENGTH = 60
 Unit = Annotated[float, Field(ge=0, le=1, allow_inf_nan=False)]
 Seconds = Annotated[float, Field(ge=0, allow_inf_nan=False)]
 Scale = Annotated[float, Field(ge=25, le=300, allow_inf_nan=False)]
@@ -63,6 +66,10 @@ class Region(BaseModel):
             raise ValueError("Keyframes must have unique, increasing times.")
         return self
 
+    @property
+    def has_blur(self) -> bool:
+        return self.enabled and self.strength > 0
+
     def blur_box_at(self, seconds: float) -> Box:
         default = 100 + self.padding
         return self.box_at(seconds).scaled(self.width_scale or default, self.height_scale or default)
@@ -82,6 +89,19 @@ class Region(BaseModel):
             width=left.box.width + (right.box.width - left.box.width) * weight,
             height=left.box.height + (right.box.height - left.box.height) * weight,
         )
+
+
+class JobReference(BaseModel):
+    id: str
+
+
+class JobStatus(JobReference):
+    phase: Phase
+    progress: int
+    regions: list[Region]
+    warnings: list[str]
+    unavailable_models: dict[Kind, str]
+    error: str | None
 
 
 class DetectRequest(BaseModel):

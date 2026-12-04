@@ -5,15 +5,14 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from threading import Lock
 from time import monotonic
-from typing import Callable, Literal
+from typing import Callable
 from uuid import uuid4
 
-from app.redaction.schemas import Kind, Region
+from app.redaction.schemas import ActivePhase, JobStatus, Kind, Phase, Region
+from app.settings import Settings
 
 log = logging.getLogger(__name__)
-Phase = Literal["ready", "detecting", "review", "exporting", "complete", "failed"]
 BUSY = {"detecting", "exporting"}
-TTL = 2 * 60 * 60
 DEFAULT_DOWNLOAD_NAME = "veilframe-redacted.mp4"
 
 
@@ -52,8 +51,9 @@ Action = Callable[[Job, Progress], DetectionResult | str]
 
 
 class Jobs:
-    def __init__(self, root: Path):
+    def __init__(self, root: Path, settings: Settings):
         self.root = root
+        self.settings = settings
         self.lock = Lock()
         self.jobs: dict[str, Job] = {}
         self.executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="redaction")
@@ -64,7 +64,7 @@ class Jobs:
             expired = [
                 self.jobs.pop(job_id)
                 for job_id, job in list(self.jobs.items())
-                if job.phase not in BUSY and now - job.touched_at > TTL
+                if job.phase not in BUSY and now - job.touched_at > self.settings.job_ttl_seconds
             ]
         for job in expired:
             shutil.rmtree(job.folder, ignore_errors=True)
@@ -77,21 +77,21 @@ class Jobs:
         with self.lock:
             self.jobs[job.id] = job
 
-    def snapshot(self, job_id: str) -> dict | None:
+    def snapshot(self, job_id: str) -> JobStatus | None:
         with self.lock:
             job = self.jobs.get(job_id)
             if job is None:
                 return None
             job.touched_at = monotonic()
-            return {
-                "id": job.id, "phase": job.phase, "progress": job.progress,
-                "regions": job.detection.regions if job.phase == "review" else [],
-                "warnings": list(job.detection.unavailable_models.values()),
-                "unavailable_models": job.detection.unavailable_models,
-                "error": job.error,
-            }
+            return JobStatus(
+                id=job.id, phase=job.phase, progress=job.progress,
+                regions=job.detection.regions if job.phase == "review" else [],
+                warnings=list(job.detection.unavailable_models.values()),
+                unavailable_models=job.detection.unavailable_models,
+                error=job.error,
+            )
 
-    def start(self, job_id: str, phase: Literal["detecting", "exporting"], action: Action) -> bool:
+    def start(self, job_id: str, phase: ActivePhase, action: Action) -> bool:
         with self.lock:
             job = self.jobs[job_id]
             if job.phase in BUSY:
@@ -102,7 +102,7 @@ class Jobs:
             self.executor.submit(self._run, job, phase, action)
             return True
 
-    def _run(self, job: Job, phase: str, action: Action) -> None:
+    def _run(self, job: Job, phase: ActivePhase, action: Action) -> None:
         def progress(value: int) -> None:
             with self.lock:
                 job.progress = max(job.progress, min(value, 99))
