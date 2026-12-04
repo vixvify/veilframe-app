@@ -1,55 +1,74 @@
 <p align="center">
-  <img src="app/src-tauri/icons/icon.png" alt="โลโก้ Veilframe" width="112">
+  <img src="app/src-tauri/icons/icon.png" alt="Veilframe logo" width="96" height="96">
 </p>
+
 <h1 align="center">Veilframe</h1>
-<p align="center">แอป Windows สำหรับเบลอใบหน้า ป้ายทะเบียน และวัตถุในวิดีโอ</p>
+
 <p align="center">
-  <a href="https://github.com/vixvify/veilframe-app/releases/latest"><strong>ดาวน์โหลดสำหรับ Windows</strong></a>
+  <a href="https://github.com/vixvify/veilframe-app/releases">
+    <img src="https://img.shields.io/badge/Download%20for%20Windows-0078D4?style=for-the-badge" alt="Download for Windows">
+  </a>
 </p>
 
-## ติดตั้ง
+<p align="center">
+  <strong>Blur faces, license plates, and objects in video on your Windows PC.</strong><br>
+  Choose what to hide, fine-tune the blur on a timeline, and export an MP4.
+</p>
 
-1. เปิดหน้า [GitHub Releases](https://github.com/vixvify/veilframe-app/releases) แล้วดาวน์โหลดไฟล์ `Veilframe_*_x64-setup.exe` ใต้ Assets
-2. เปิดตัวติดตั้ง แล้วเปิด **Veilframe** จาก Start Menu แอปจะเริ่มตัวประมวลผลให้เอง
-3. ใช้อินเทอร์เน็ตตอนวิเคราะห์ด้วยแต่ละโหมดครั้งแรกเพื่อดาวน์โหลดโมเดล หลังจากนั้นแอปใช้โมเดลที่เก็บในเครื่องซ้ำได้
+<p align="center">
+  <a href="#features">Features</a> ·
+  <a href="#usage-guide">Usage guide</a> ·
+  <a href="#run-from-source">Run from source</a> ·
+  <a href="#build-a-windows-installer">Build an installer</a>
+</p>
 
-ตัวติดตั้งรองรับ Windows x64 และรวม runtime สำหรับประมวลผลบน CPU ผู้ใช้เปิดแอปได้ทันทีหลังติดตั้ง การวิเคราะห์และการเรนเดอร์ทำในเครื่อง
+## Features
 
-## วิธีใช้
+- **Automatic detection.** Analyze faces, license plates, objects, or all three. Veilframe tracks detected targets as they move.
+- **Selective blur.** Enable blur for individual targets or draw a custom region. Adjust blur width, height, and strength independently.
+- **Timeline editing.** Drag clip edges to set the blur interval and use keyframes to refine a region as the subject moves.
+- **Local processing.** Analyze and render video on your PC. Export an MP4 with the first source audio track when available.
 
-1. เลือก **Faces** (ค่าเริ่มต้น), **Objects**, **License plates** หรือ **Mixed** แล้วเปิดไฟล์ MP4, MOV หรือ WebM แอปจะเริ่มวิเคราะห์และแสดงความคืบหน้า
-2. เปิดเบลอเฉพาะรายการที่ต้องการใน **Targets** หรือใช้ **Draw region** วาดกรอบเอง ใช้ปุ่มเส้นประเพื่อซ่อนกรอบในพรีวิว
-3. เลือกเป้าหมายแล้วปรับ **Blur width**, **Blur height** และ **Blur strength** ได้แยกกัน ใช้คีย์เฟรมเพื่อแก้ตำแหน่งกรอบระหว่างวัตถุเคลื่อนที่
-4. ลากขอบซ้ายหรือขวาของคลิปใน **Timeline** เพื่อกำหนดจุดเริ่มและจุดสิ้นสุดของการเบลอ ช่อง **Start (s)** และ **End (s)** ใช้กรอกเวลาโดยตรงได้
-5. กด **Export MP4** แอปจะดาวน์โหลดไฟล์ชื่อเดิมต่อท้ายด้วย `-blur.mp4` และเก็บแทร็กเสียงแรกของต้นฉบับเมื่อมี
+## Install
 
-## สำหรับนักพัฒนา
+Download `Veilframe_*_x64-setup.exe` from the Assets section of a [GitHub release](https://github.com/vixvify/veilframe-app/releases). Run the installer, then open **Veilframe** from the Start menu.
 
-อ่าน [ภาพรวมระบบ](docs/architecture.md) สำหรับโครงสร้างโปรเจกต์ การวิเคราะห์ และเส้นทางการส่งออก
+The Windows x64 installer includes the processing runtime and starts it with the app. Veilframe downloads the required models the first time you use a detection mode and reuses them from its local cache.
 
-### สร้าง Windows installer
+## Usage guide
 
-ใช้ Python 3.13 x64, Node.js 24, Rust stable และ [เครื่องมือ build ของ Tauri บน Windows](https://v2.tauri.app/start/prerequisites/) รันจาก root ด้วย PowerShell 7
+1. Choose **Faces**, **Objects**, **License plates**, or **Mixed** and open an MP4, MOV, or WebM file. Analysis starts automatically.
+2. Enable blur for the regions you want to hide under **Targets**, or use **Draw region** to create one. Use the outline toggle to hide detection boxes in the preview.
+3. Select a target to adjust **Blur width**, **Blur height**, and **Blur strength**.
+4. Drag either edge of its clip in the **Timeline** to set when the blur starts or ends. You can also enter an exact time in **Start (s)** or **End (s)**.
+5. Click **Export MP4**. The download starts automatically with `-blur.mp4` appended to the original base name.
 
-```powershell
-./scripts/build-windows.ps1
-```
+## Run from source
 
-ไฟล์ `*-setup.exe` อยู่ใน `app/src-tauri/target/release/bundle/nsis/` เวิร์กโฟลว์ [Windows installer](https://github.com/vixvify/veilframe-app/actions/workflows/windows-installer.yml) สร้างไฟล์ให้เมื่อรันเองหรือ push tag ที่ตรงกับเวอร์ชันใน `tauri.conf.json` เช่น `v0.1.0` ดาวน์โหลด artifact `veilframe-windows-x64` แล้วแนบไฟล์ `*-setup.exe` ใน GitHub Release
+You’ll need Node.js 24, stable Rust, and the [Tauri prerequisites for Windows](https://v2.tauri.app/start/prerequisites/). Start the local processing service with Docker Compose or Python.
 
 <details>
-<summary>รัน Tauri และ FastAPI ระหว่างพัฒนา</summary>
+<summary>Start the service with Docker Compose</summary>
 
-เปิด FastAPI จาก root ด้วย Docker หรือ Python
+Run these commands from the repository root.
 
 ```powershell
 if (!(Test-Path .env)) { Copy-Item .env.example .env }
 docker compose up --build
 ```
 
-เพิ่ม `--profile preview` ในคำสั่ง Compose เพื่อเปิดเว็บพรีวิวที่ [127.0.0.1:8080](http://127.0.0.1:8080) FastAPI ใช้พอร์ต 8000 ตามค่าเริ่มต้น
+To open the browser preview as well, run this command and visit [127.0.0.1:8080](http://127.0.0.1:8080).
 
-หากใช้ Python โดยตรง
+```powershell
+docker compose --profile preview up --build
+```
+
+</details>
+
+<details>
+<summary>Start the service with Python</summary>
+
+Use Python 3.13 x64 and run these commands from the repository root.
 
 ```powershell
 python -m venv service/.venv
@@ -59,7 +78,9 @@ Set-Location service
 ./.venv/Scripts/python -m uvicorn app.main:app --reload
 ```
 
-เปิดอีกเทอร์มินัลจาก root เพื่อเริ่ม Tauri
+</details>
+
+With the service running on port 8000, open another terminal at the repository root and start Tauri.
 
 ```powershell
 Set-Location app
@@ -67,10 +88,22 @@ npm ci
 npm run tauri dev
 ```
 
-สำหรับการรัน service แบบพัฒนา `yolo11n.pt` จะดาวน์โหลดอัตโนมัติในโหมด **Objects** ส่วนหน้าคนและป้ายทะเบียนใช้ไฟล์ที่กำหนดใน `VEILFRAME_FACE_MODEL` และ `VEILFRAME_PLATE_MODEL` ถ้าใช้ Docker ให้วาง weights ใน `models/` แล้วอ้างถึงด้วย path `/models/...` ใน `.env` ถ้าใช้ Python โดยตรงให้ตั้งตัวแปรเป็น path ของไฟล์บนเครื่อง
+When running from source, object detection downloads `yolo11n.pt` automatically. Set `VEILFRAME_FACE_MODEL` and `VEILFRAME_PLATE_MODEL` to the paths of your face and plate weights. With Docker Compose, place the weights in `models/` and use paths under `/models/` in `.env`.
 
-</details>
+See the [architecture overview](docs/architecture.md) for the project structure and the video processing flow.
 
-## สัญญาอนุญาต
+## Build a Windows installer
 
-ซอร์ส Veilframe ใช้ [MIT](LICENSE) รายการส่วนประกอบและโมเดลจากผู้เผยแพร่ภายนอกอยู่ใน [Desktop dependencies](docs/desktop-dependencies.md)
+Install Python 3.13 x64 alongside the tools above. From the repository root, run the build script in PowerShell 7.
+
+```powershell
+./scripts/build-windows.ps1
+```
+
+The setup executable appears in `app/src-tauri/target/release/bundle/nsis/`.
+
+The [Windows installer workflow](https://github.com/vixvify/veilframe-app/actions/workflows/windows-installer.yml) runs on demand or when a tag matches the version in `tauri.conf.json`, such as `v0.1.0`. Download the `veilframe-windows-x64` artifact and attach the setup executable to the GitHub release.
+
+## License
+
+Veilframe source code is available under the [MIT License](LICENSE). See [Desktop dependencies](docs/desktop-dependencies.md) for third-party components and model sources.
