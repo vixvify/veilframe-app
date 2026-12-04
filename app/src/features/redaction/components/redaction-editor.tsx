@@ -106,7 +106,7 @@ export function RedactionEditor({ file, initialMode, onClose }: {
           return next;
         });
       } else {
-        const url = getDownloadUrl(id);
+        const url = await getDownloadUrl(id);
         setDownloadUrl(url);
         startDownload(url);
       }
@@ -190,13 +190,15 @@ export function RedactionEditor({ file, initialMode, onClose }: {
     setOriginal(false);
   }
 
-  function trim(edge: "start" | "end", value: number) {
-    if (!selected) return;
+  function trim(id: string, edge: "start" | "end", value: number) {
+    if (!duration) return;
     const minSpan = Math.min(0.01, duration);
-    const next = edge === "start"
-      ? clamp(value, 0, selected.end - minSpan)
-      : clamp(value, selected.start + minSpan, duration);
-    editRegion(selected.id, (region) => ({ ...region, [edge]: next }));
+    editRegion(id, (region) => {
+      const next = edge === "start"
+        ? clamp(value, 0, Math.max(0, region.end - minSpan))
+        : clamp(value, Math.min(duration, region.start + minSpan), duration);
+      return { ...region, [edge]: next };
+    });
   }
 
   function toggleKeyframe() {
@@ -320,7 +322,7 @@ export function RedactionEditor({ file, initialMode, onClose }: {
             onChange={(changes) => {
               if (selected) editRegion(selected.id, (region) => ({ ...region, ...changes }));
             }}
-            onTrim={trim}
+            onTrim={(edge, value) => { if (selected) trim(selected.id, edge, value); }}
             onKeyframe={toggleKeyframe}
             onDelete={() => {
               setRegions((current) => current.filter((region) => region.id !== selectedId));
@@ -336,6 +338,7 @@ export function RedactionEditor({ file, initialMode, onClose }: {
           time={time}
           onSeek={seek}
           onSelect={selectRegion}
+          onTrim={trim}
         />
       </main>
     </div>

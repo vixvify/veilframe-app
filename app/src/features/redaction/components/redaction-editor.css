@@ -916,6 +916,44 @@
   opacity: 0.5;
 }
 
+.clip-trim {
+  position: absolute;
+  z-index: 2;
+  inset-block: 4px;
+  width: 12px;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.clip-trim[data-edge="end"] {
+  transform: translateX(-100%);
+}
+
+.clip-trim::after {
+  display: block;
+  width: 3px;
+  height: 55%;
+  margin-inline: auto;
+  border-radius: 2px;
+  background: var(--kind-color);
+  opacity: 0.45;
+  content: "";
+}
+
+.clip-trim[data-selected]::after,
+.clip-trim:hover::after,
+.clip-trim:focus-visible::after {
+  opacity: 1;
+}
+
+.clip-trim:focus-visible {
+  z-index: 3;
+}
+
 .track-playhead,
 .track-keyframe {
   position: absolute;

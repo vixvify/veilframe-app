@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field, model_validator
 Kind = Literal["face", "plate", "object"]
 Unit = Annotated[float, Field(ge=0, le=1, allow_inf_nan=False)]
 Seconds = Annotated[float, Field(ge=0, allow_inf_nan=False)]
+Scale = Annotated[float, Field(ge=25, le=300, allow_inf_nan=False)]
 
 
 class Box(BaseModel):
@@ -20,12 +21,12 @@ class Box(BaseModel):
             raise ValueError("Region must fit within the video.")
         return self
 
-    def expanded(self, padding: float) -> "Box":
-        if not padding:
+    def scaled(self, width: float, height: float) -> "Box":
+        if width == height == 100:
             return self
 
-        pad_x = self.width * padding / 200
-        pad_y = self.height * padding / 200
+        pad_x = self.width * (width - 100) / 200
+        pad_y = self.height * (height - 100) / 200
         x = max(0.0, self.x - pad_x)
         y = max(0.0, self.y - pad_y)
         return Box.model_construct(
@@ -48,6 +49,8 @@ class Region(BaseModel):
     enabled: bool
     strength: Annotated[float, Field(ge=0, le=100, allow_inf_nan=False)]
     padding: Annotated[float, Field(ge=0, le=100, allow_inf_nan=False)] = 0
+    width_scale: Scale | None = None
+    height_scale: Scale | None = None
     start: Seconds
     end: Seconds
     keyframes: Annotated[list[Keyframe], Field(min_length=1, max_length=100_000)]
@@ -59,6 +62,10 @@ class Region(BaseModel):
         if any(left.time >= right.time for left, right in zip(self.keyframes, self.keyframes[1:])):
             raise ValueError("Keyframes must have unique, increasing times.")
         return self
+
+    def blur_box_at(self, seconds: float) -> Box:
+        default = 100 + self.padding
+        return self.box_at(seconds).scaled(self.width_scale or default, self.height_scale or default)
 
     def box_at(self, seconds: float) -> Box:
         frames = self.keyframes

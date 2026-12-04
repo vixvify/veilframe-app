@@ -1,0 +1,19 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "resources": {
+      "../../service/dist/veilframe-service/": "service/",
+      "../../LICENSE": "licenses/Veilframe.txt",
+      "../../docs/desktop-dependencies.md": "licenses/desktop-dependencies.md"
+    },
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "compression": "zlib",
+        "installerIcon": "icons/icon.ico"
+      }
+    }
+  }
+}

@@ -62,7 +62,7 @@ def blur_frame(frame: av.VideoFrame, regions: list[Region], seconds: float) -> a
 
     image = Image.fromarray(frame.to_ndarray(format="rgb24"))
     for region in active:
-        box = region.box_at(seconds).expanded(region.padding)
+        box = region.blur_box_at(seconds)
         bounds = (
             max(0, floor(box.x * image.width)),
             max(0, floor(box.y * image.height)),

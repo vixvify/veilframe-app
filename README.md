@@ -1,100 +1,76 @@
-# Veilframe
+<p align="center">
+  <img src="app/src-tauri/icons/icon.png" alt="โลโก้ Veilframe" width="112">
+</p>
+<h1 align="center">Veilframe</h1>
+<p align="center">แอป Windows สำหรับเบลอใบหน้า ป้ายทะเบียน และวัตถุในวิดีโอ</p>
+<p align="center">
+  <a href="https://github.com/vixvify/veilframe-app/releases/latest"><strong>ดาวน์โหลดสำหรับ Windows</strong></a>
+</p>
 
-แอปเดสก์ท็อปสำหรับเบลอใบหน้า ป้ายทะเบียน และวัตถุในวิดีโอแบบรายเป้าหมาย นำเข้าวิดีโอแล้วใช้ editor วาดกรอบ เลือกประเภท เปิดหรือปิดเบลอ ปรับความแรง และตั้งช่วงเวลาแยกกันบนไทม์ไลน์ ใช้คีย์เฟรมเปลี่ยนตำแหน่งและขนาดกรอบขณะวัตถุเคลื่อนที่ได้
+## ติดตั้ง
 
-เลือกโหมด **Faces**, **Objects**, **License plates** หรือ **Mixed** แล้วเปิดวิดีโอ ค่าเริ่มต้นคือ **Faces** editor จะเริ่มวิเคราะห์ประเภทที่เลือกในเครื่องทันที พร้อมแสดงความคืบหน้าบนพรีวิว YOLO และ ByteTrack คืนกรอบพร้อมคีย์เฟรมแยกตามเป้าหมาย เปิดเบลอเฉพาะรายการที่ต้องการ ปรับ **Blur area** เพื่อขยายพื้นที่เบลอตลอดแทร็ก และกดปุ่มกรอบเส้นประเพื่อซ่อนเส้นกรอบในพรีวิว
+1. เปิดหน้า [GitHub Releases](https://github.com/vixvify/veilframe-app/releases) แล้วดาวน์โหลดไฟล์ `Veilframe_*_x64-setup.exe` ใต้ Assets
+2. เปิดตัวติดตั้ง แล้วเปิด **Veilframe** จาก Start Menu แอปจะเริ่มตัวประมวลผลให้เอง
+3. ใช้อินเทอร์เน็ตตอนวิเคราะห์ด้วยแต่ละโหมดครั้งแรกเพื่อดาวน์โหลดโมเดล หลังจากนั้นแอปใช้โมเดลที่เก็บในเครื่องซ้ำได้
 
-กด **Export MP4** เพื่อเรนเดอร์เป้าหมายที่เลือกและเก็บแทร็กเสียงแรกของต้นฉบับ เมื่อเสร็จ editor จะเริ่มดาวน์โหลดเองโดยใช้ชื่อต้นฉบับต่อท้ายด้วย `-blur.mp4` และมีปุ่ม **Download MP4** ให้กดซ้ำได้
+ตัวติดตั้งรองรับ Windows x64 และรวม runtime สำหรับประมวลผลบน CPU ผู้ใช้เปิดแอปได้ทันทีหลังติดตั้ง การวิเคราะห์และการเรนเดอร์ทำในเครื่อง
 
-## โครงสร้าง
+## วิธีใช้
 
-```text
-veilframe/
-├── app/
-│   ├── src/
-│   │   ├── app/                  จุดเริ่มต้นและโครงหน้าจอ
-│   │   ├── features/redaction/   UI และสถานะสำหรับเบลอวิดีโอ
-│   │   └── shared/               UI ที่ใช้ร่วมกัน
-│   ├── src-tauri/                แอปเดสก์ท็อป Tauri
-│   └── Dockerfile                พรีวิว UI ในเบราว์เซอร์
-├── service/
-│   ├── app/
-│   │   ├── api/                  เส้นทาง FastAPI
-│   │   ├── redaction/            YOLO, งานประมวลผล และ pipeline ส่งออก
-│   │   └── main.py               จุดเริ่มต้นของ API
-│   ├── pyproject.toml
-│   └── Dockerfile                FastAPI
-├── docs/architecture.md
-├── .env.example
-├── compose.yaml
-├── requirement.txt
-└── LICENSE
-```
+1. เลือก **Faces** (ค่าเริ่มต้น), **Objects**, **License plates** หรือ **Mixed** แล้วเปิดไฟล์ MP4, MOV หรือ WebM แอปจะเริ่มวิเคราะห์และแสดงความคืบหน้า
+2. เปิดเบลอเฉพาะรายการที่ต้องการใน **Targets** หรือใช้ **Draw region** วาดกรอบเอง ใช้ปุ่มเส้นประเพื่อซ่อนกรอบในพรีวิว
+3. เลือกเป้าหมายแล้วปรับ **Blur width**, **Blur height** และ **Blur strength** ได้แยกกัน ใช้คีย์เฟรมเพื่อแก้ตำแหน่งกรอบระหว่างวัตถุเคลื่อนที่
+4. ลากขอบซ้ายหรือขวาของคลิปใน **Timeline** เพื่อกำหนดจุดเริ่มและจุดสิ้นสุดของการเบลอ ช่อง **Start (s)** และ **End (s)** ใช้กรอกเวลาโดยตรงได้
+5. กด **Export MP4** แอปจะดาวน์โหลดไฟล์ชื่อเดิมต่อท้ายด้วย `-blur.mp4` และเก็บแทร็กเสียงแรกของต้นฉบับเมื่อมี
 
-อ่านการไหลของข้อมูลและหน้าที่ของแต่ละส่วนได้ใน [ภาพรวมระบบ](docs/architecture.md)
+## สำหรับนักพัฒนา
 
-## รันเดสก์ท็อป
+อ่าน [ภาพรวมระบบ](docs/architecture.md) สำหรับโครงสร้างโปรเจกต์ การวิเคราะห์ และเส้นทางการส่งออก
 
-เปิด FastAPI ด้วย Docker หรือรันโดยตรงตามด้านล่าง แล้วเปิดเดสก์ท็อปจากอีกเทอร์มินัล ใช้ Node.js 22.12+ และ [เครื่องมือที่ Tauri ระบุสำหรับระบบปฏิบัติการ](https://v2.tauri.app/start/prerequisites/)
+### สร้าง Windows installer
+
+ใช้ Python 3.13 x64, Node.js 24, Rust stable และ [เครื่องมือ build ของ Tauri บน Windows](https://v2.tauri.app/start/prerequisites/) รันจาก root ด้วย PowerShell 7
 
 ```powershell
-cd app
-npm ci
-npm run tauri dev
+./scripts/build-windows.ps1
 ```
 
-ถ้าต้องการดูเฉพาะ UI ให้ใช้ `npm run dev` ใน `app/` แล้วเปิด [127.0.0.1:1420](http://127.0.0.1:1420)
+ไฟล์ `*-setup.exe` อยู่ใน `app/src-tauri/target/release/bundle/nsis/` เวิร์กโฟลว์ [Windows installer](https://github.com/vixvify/veilframe-app/actions/workflows/windows-installer.yml) สร้างไฟล์ให้เมื่อรันเองหรือ push tag ที่ตรงกับเวอร์ชันใน `tauri.conf.json` เช่น `v0.1.0` ดาวน์โหลด artifact `veilframe-windows-x64` แล้วแนบไฟล์ `*-setup.exe` ใน GitHub Release
 
-ถ้า Windows แจ้ง `No active Node.js version is configured` ให้ใช้ `nvm list` แล้วเปิดใช้ Node.js เวอร์ชันที่ติดตั้ง เช่น `nvm use 24.15.0` จากนั้นตรวจด้วย `node --version` ก่อนรันคำสั่งข้างต้น
+<details>
+<summary>รัน Tauri และ FastAPI ระหว่างพัฒนา</summary>
 
-## รันด้วย Docker
-
-รันจาก root แล้วคัดลอก `.env.example` เป็น `.env` หากต้องการแก้ IP หรือพอร์ตที่เปิดบนเครื่อง Compose อ่าน `.env` อัตโนมัติ ค่าเริ่มต้นคือ FastAPI ที่พอร์ต 8000 และพรีวิว UI ที่พอร์ต 8080 บน `127.0.0.1`
+เปิด FastAPI จาก root ด้วย Docker หรือ Python
 
 ```powershell
 if (!(Test-Path .env)) { Copy-Item .env.example .env }
 docker compose up --build
 ```
 
-เพิ่ม profile `preview` เพื่อเปิด [พรีวิว UI](http://127.0.0.1:8080) ควบคู่กัน
+เพิ่ม `--profile preview` ในคำสั่ง Compose เพื่อเปิดเว็บพรีวิวที่ [127.0.0.1:8080](http://127.0.0.1:8080) FastAPI ใช้พอร์ต 8000 ตามค่าเริ่มต้น
+
+หากใช้ Python โดยตรง
 
 ```powershell
-docker compose --profile preview up --build
+python -m venv service/.venv
+./service/.venv/Scripts/python -m pip install --index-url https://download.pytorch.org/whl/cpu torch torchvision
+./service/.venv/Scripts/python -m pip install -r requirement.txt
+Set-Location service
+./.venv/Scripts/python -m uvicorn app.main:app --reload
 ```
 
-ตรวจ API ได้ที่ [Health check](http://127.0.0.1:8000/api/health) และ [OpenAPI docs](http://127.0.0.1:8000/docs)
-
-## รัน FastAPI โดยตรงบน Windows
-
-รันจาก root ตัวอย่างนี้ใช้ Python 3.13 และ PyTorch สำหรับ CPU ไฟล์ `requirement.txt` ติดตั้ง service พร้อม YOLO จาก `service/pyproject.toml`
+เปิดอีกเทอร์มินัลจาก root เพื่อเริ่ม Tauri
 
 ```powershell
-python -m venv service\.venv
-.\service\.venv\Scripts\python -m pip install --index-url https://download.pytorch.org/whl/cpu torch torchvision
-.\service\.venv\Scripts\python -m pip install -r requirement.txt
-cd service
-.\.venv\Scripts\python -m uvicorn app.main:app --reload
+Set-Location app
+npm ci
+npm run tauri dev
 ```
 
-สำหรับการวาดกรอบและส่งออกเอง ให้ติดตั้งด้วย `pip install -e ./service` จาก root หรือกำหนด `VEILFRAME_INSTALL_INFERENCE=0` สำหรับ Docker
+สำหรับการรัน service แบบพัฒนา `yolo11n.pt` จะดาวน์โหลดอัตโนมัติในโหมด **Objects** ส่วนหน้าคนและป้ายทะเบียนใช้ไฟล์ที่กำหนดใน `VEILFRAME_FACE_MODEL` และ `VEILFRAME_PLATE_MODEL` ถ้าใช้ Docker ให้วาง weights ใน `models/` แล้วอ้างถึงด้วย path `/models/...` ใน `.env` ถ้าใช้ Python โดยตรงให้ตั้งตัวแปรเป็น path ของไฟล์บนเครื่อง
 
-## โมเดล YOLO
-
-`yolo11n.pt` ถูกดาวน์โหลดจาก Ultralytics ครั้งแรกที่วิเคราะห์ด้วย **Objects** หรือ **Mixed** สำหรับใบหน้าและป้ายทะเบียน ให้ใช้ weights แบบ Ultralytics YOLO ที่ฝึกมาสำหรับงานนั้นโดยเฉพาะ สำหรับ Docker วางไฟล์ในโฟลเดอร์ `models/` ที่ root แล้วตั้งค่าใน `.env`
-
-```dotenv
-VEILFRAME_FACE_MODEL=/models/face.pt
-VEILFRAME_PLATE_MODEL=/models/plate.pt
-```
-
-เมื่อรัน FastAPI โดยตรง ให้ตั้งตัวแปรเดียวกันในเทอร์มินัลด้วย path ของไฟล์บนเครื่องก่อนเปิด Uvicorn ถ้ายังไม่มี weights เฉพาะ สามารถวาดกรอบใบหน้าและป้ายทะเบียนเองได้
-
-## การส่งไฟล์ระหว่าง editor กับ FastAPI
-
-Editor ส่ง `File` เป็น request body แบบ `application/octet-stream` ไปที่ `POST /api/redaction/jobs` แล้วเก็บ job ID ไว้ใช้เรียก `/detect` และ `/export` งานทั้งสองใช้ `GET /api/redaction/jobs/{id}` เพื่อติดตามสถานะ ส่วน `/download` ส่งไฟล์ MP4 กลับมา การส่งออกใช้กรอบและคีย์เฟรมล่าสุดที่เลือกใน editor
-
-Vite และพรีวิว Docker ส่งคำขอ `/api` ผ่าน proxy ส่วนแอป Tauri ที่ build แล้วเรียก FastAPI ผ่าน loopback โดยตรง หากเปลี่ยน `VEILFRAME_SERVICE_PORT` ให้ build แอป Tauri ใหม่เพื่อใช้พอร์ตนั้น
+</details>
 
 ## สัญญาอนุญาต
 
-[MIT](LICENSE)
+ซอร์ส Veilframe ใช้ [MIT](LICENSE) รายการส่วนประกอบและโมเดลจากผู้เผยแพร่ภายนอกอยู่ใน [Desktop dependencies](docs/desktop-dependencies.md)
