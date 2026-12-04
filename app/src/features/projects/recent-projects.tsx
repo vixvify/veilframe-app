@@ -1,4 +1,4 @@
-import { Film } from "lucide-react";
+import { ProjectCover } from "./project-cover";
 import { useEffect, useState } from "react";
 import { listProjects } from "./project-store";
 import type { ProjectSummary } from "./project-store";
@@ -49,7 +49,7 @@ export function RecentProjects({
                 onClick={() => onOpen(id)}
                 disabled={disabled}
               >
-                <Film size={22} aria-hidden="true" />
+                <ProjectCover id={id} />
                 <span className="project-card-details">
                   <strong>{name}</strong>
                   <time dateTime={new Date(updatedAt).toISOString()}>

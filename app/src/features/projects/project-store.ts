@@ -8,6 +8,7 @@ const databaseName = "veilframe-projects";
 const metadataStore = "projects";
 const videosStore = "videos";
 const editorStore = "editors";
+const coversStore = "covers";
 
 const editorStateSchema = z.object({
   mode: analysisModeSchema,
@@ -33,11 +34,14 @@ let connection: Promise<IDBDatabase> | undefined;
 function openDatabase() {
   if (!connection) {
     connection = new Promise<IDBDatabase>((resolve, reject) => {
-      const request = indexedDB.open(databaseName, 1);
-      request.onupgradeneeded = () => {
-        request.result.createObjectStore(metadataStore, { keyPath: "id" });
-        request.result.createObjectStore(videosStore);
-        request.result.createObjectStore(editorStore);
+      const request = indexedDB.open(databaseName, 2);
+      request.onupgradeneeded = (event) => {
+        if (event.oldVersion < 1) {
+          request.result.createObjectStore(metadataStore, { keyPath: "id" });
+          request.result.createObjectStore(videosStore);
+          request.result.createObjectStore(editorStore);
+        }
+        request.result.createObjectStore(coversStore);
       };
       request.onsuccess = () => {
         const db = request.result;
@@ -77,6 +81,27 @@ export async function listProjects(): Promise<ProjectSummary[]> {
     const parsed = projectSummarySchema.safeParse(record);
     return parsed.success ? [parsed.data] : [];
   }).sort((first, second) => second.updatedAt - first.updatedAt);
+}
+
+async function readBlob(store: string, id: string): Promise<Blob | null> {
+  const db = await openDatabase();
+  const value: unknown = await resultOf(db.transaction(store).objectStore(store).get(id));
+  return value instanceof Blob && value.size ? value : null;
+}
+
+export function readProjectCover(id: string) {
+  return readBlob(coversStore, id);
+}
+
+export function readProjectVideo(id: string) {
+  return readBlob(videosStore, id);
+}
+
+export async function saveProjectCover(id: string, cover: Blob) {
+  const db = await openDatabase();
+  const transaction = db.transaction(coversStore, "readwrite");
+  transaction.objectStore(coversStore).put(cover, id);
+  await committed(transaction);
 }
 
 export async function createProject(file: File, mode: AnalysisMode): Promise<OpenProject> {
