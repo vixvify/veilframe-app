@@ -105,7 +105,7 @@ Install Python 3.13 x64 alongside the tools above. From the repository root, run
 
 The setup executable appears in `app/src-tauri/target/release/bundle/nsis/`.
 
-The [Windows installer workflow](https://github.com/vixvify/veilframe-app/actions/workflows/windows-installer.yml) runs on demand or when a tag matches the version in `tauri.conf.json`, such as `v0.1.0`. Download the `veilframe-windows-x64` artifact and attach the setup executable to the GitHub release.
+The [Windows installer workflow](https://github.com/vixvify/veilframe-app/actions/workflows/windows-installer.yml) runs on demand or when you push a tag such as `v1.1.0`. The tagged commit must already contain the matching app version in `app/src-tauri/tauri.conf.json`. Download the `veilframe-windows-x64` artifact and attach the setup executable to the GitHub release.
 
 ## License
 

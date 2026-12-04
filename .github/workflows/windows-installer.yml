@@ -31,7 +31,10 @@ jobs:
         if: github.ref_type == 'tag'
         run: |
           $version = (Get-Content app/src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
-          if ($env:GITHUB_REF_NAME -ne "v$version") { throw "Expected tag v$version" }
+          $expectedTag = "v$version"
+          if ($env:GITHUB_REF_NAME -cne $expectedTag) {
+            throw "Tag '$env:GITHUB_REF_NAME' does not match Veilframe version '$version' in app/src-tauri/tauri.conf.json. Expected '$expectedTag'."
+          }
       - name: Build the Windows installer
         run: ./scripts/build-windows.ps1
       - uses: actions/upload-artifact@v4
