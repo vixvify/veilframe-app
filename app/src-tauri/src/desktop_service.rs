@@ -1,8 +1,8 @@
 use std::{
-    fs,
-    io,
+    fs, io,
     net::{Ipv4Addr, TcpListener},
     os::windows::process::CommandExt,
+    path::PathBuf,
     process::{Child, Command, Stdio},
     sync::Mutex,
 };
@@ -14,6 +14,7 @@ const CREATE_NO_WINDOW: u32 = 0x08000000;
 pub struct Service {
     pub port: u16,
     child: Mutex<Child>,
+    work: PathBuf,
 }
 
 impl Service {
@@ -29,10 +30,16 @@ impl Service {
         let port = listener.local_addr()?.port();
         drop(listener);
 
-        let log = fs::File::create(data.join("service.log"))?;
+        let work = data
+            .join("jobs")
+            .join(format!("{}-{port}", std::process::id()));
+        fs::create_dir_all(&work)?;
+        let log = fs::File::create(work.join("service.log"))?;
         let child = Command::new(executable)
             .args(["--port", &port.to_string()])
             .current_dir(&data)
+            .env("TEMP", &work)
+            .env("TMP", &work)
             .env("VEILFRAME_DESKTOP", "1")
             .env("VEILFRAME_MODEL_CACHE", data.join("models"))
             .env("YOLO_CONFIG_DIR", data.join("ultralytics"))
@@ -43,11 +50,17 @@ impl Service {
             .stderr(log)
             .creation_flags(CREATE_NO_WINDOW)
             .spawn()
-            .map_err(|error| io::Error::new(error.kind(), format!("Could not start Veilframe service: {error}")))?;
+            .map_err(|error| {
+                io::Error::new(
+                    error.kind(),
+                    format!("Could not start Veilframe service: {error}"),
+                )
+            })?;
 
         Ok(Self {
             port,
             child: Mutex::new(child),
+            work,
         })
     }
 
@@ -55,6 +68,7 @@ impl Service {
         if let Ok(mut child) = self.child.lock() {
             let _ = child.kill();
             let _ = child.wait();
+            let _ = fs::remove_dir_all(&self.work);
         }
     }
 }

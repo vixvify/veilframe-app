@@ -10,7 +10,8 @@ fn service_port(app: AppHandle) -> Option<u16> {
     #[cfg(feature = "bundled-service")]
     {
         use tauri::Manager;
-        app.try_state::<desktop_service::Service>().map(|service| service.port)
+        app.try_state::<desktop_service::Service>()
+            .map(|service| service.port)
     }
     #[cfg(not(feature = "bundled-service"))]
     {

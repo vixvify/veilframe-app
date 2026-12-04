@@ -1,4 +1,6 @@
-from PyInstaller.utils.hooks import collect_data_files, copy_metadata
+from pathlib import Path
+
+from PyInstaller.utils.hooks import collect_data_files, collect_dynamic_libs, copy_metadata
 
 datas = (
     collect_data_files("ultralytics")
@@ -15,4 +17,12 @@ analysis = Analysis(
 )
 exe = EXE(PYZ(analysis.pure), analysis.scripts, [], exclude_binaries=True,
           name="veilframe-service", console=True, upx=False)
-coll = COLLECT(exe, analysis.binaries, analysis.datas, name="veilframe-service", upx=False)
+# Torchvision loads its C++ extensions by filename, including *_stable.pyd in newer wheels.
+torchvision_binaries = [
+    (str(Path(folder) / Path(source).name), source, "BINARY")
+    for source, folder in collect_dynamic_libs("torchvision", search_patterns=["*.dll", "*.pyd"])
+]
+coll = COLLECT(
+    exe, analysis.binaries, torchvision_binaries, analysis.datas,
+    name="veilframe-service", upx=False,
+)
