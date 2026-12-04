@@ -1,5 +1,11 @@
-export type RegionKind = "face" | "plate" | "object";
-export type AnalysisMode = "faces" | "objects" | "plates" | "mixed";
+import { blurScaleLimits } from "./redaction.schemas";
+import type { AnalysisMode, BlurRegion, RegionBox, RegionKind } from "./redaction.schemas";
+
+export type { AnalysisMode, BlurRegion, RegionBox, RegionKind } from "./redaction.schemas";
+
+export const defaultBlurStrength = 60;
+export const keyframeTimeTolerance = 0.01;
+export const minimumRegionDuration = 0.01;
 
 export const defaultAnalysisMode: AnalysisMode = "faces";
 
@@ -12,25 +18,6 @@ export const analysisModes: Record<AnalysisMode, {
   objects: { label: "Objects", subject: "objects", kinds: ["object"] },
   plates: { label: "License plates", subject: "license plates", kinds: ["plate"] },
   mixed: { label: "Mixed", subject: "faces, objects, and plates", kinds: ["face", "object", "plate"] },
-};
-
-export type RegionBox = { x: number; y: number; width: number; height: number };
-
-type Keyframe = { time: number; box: RegionBox };
-
-export type BlurRegion = {
-  id: string;
-  name: string;
-  kind: RegionKind;
-  detectedKind?: RegionKind;
-  enabled: boolean;
-  strength: number;
-  padding?: number;
-  width_scale?: number | null;
-  height_scale?: number | null;
-  start: number;
-  end: number;
-  keyframes: Keyframe[];
 };
 
 export const regionKinds: Record<RegionKind, string> = {
@@ -46,6 +33,10 @@ export const videoAccept = videoExtensions.join(",");
 export function isSupportedVideo(file: File) {
   const name = file.name.toLowerCase();
   return file.size > 0 && videoExtensions.some((extension) => name.endsWith(extension));
+}
+
+export function isBlurEnabled(region: BlurRegion) {
+  return region.enabled && region.strength > 0;
 }
 
 export function clamp(value: number, low: number, high: number) {
@@ -91,7 +82,7 @@ export function getRegionBox(region: BlurRegion, time: number): RegionBox {
 }
 
 export function blurScale(region: BlurRegion, axis: "width_scale" | "height_scale") {
-  return region[axis] ?? 100 + (region.padding ?? 0);
+  return region[axis] ?? blurScaleLimits.original + (region.padding ?? 0);
 }
 
 export function scaleBlurBox(box: RegionBox, region: BlurRegion): RegionBox {
@@ -109,7 +100,7 @@ export function scaleBlurBox(box: RegionBox, region: BlurRegion): RegionBox {
 }
 
 export function putKeyframe(region: BlurRegion, time: number, box: RegionBox): BlurRegion {
-  const prior = region.keyframes.find((frame) => Math.abs(frame.time - time) < 0.01);
+  const prior = region.keyframes.find((frame) => Math.abs(frame.time - time) < keyframeTimeTolerance);
   const keyframes = [...region.keyframes.filter((frame) => frame !== prior), { time, box }];
   keyframes.sort((first, second) => first.time - second.time);
   return { ...region, keyframes };

@@ -1,7 +1,7 @@
 import { Eye, EyeOff, LoaderCircle, Pause, Play, Scan, SkipBack, Volume2, VolumeX } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { CSSProperties, KeyboardEvent, PointerEvent, RefObject } from "react";
-import { clamp, scaleBlurBox, formatTime, getRegionBox, isInRange } from "../redaction";
+import { clamp, scaleBlurBox, formatTime, getRegionBox, isBlurEnabled, isInRange } from "../redaction";
 import type { BlurRegion, RegionBox } from "../redaction";
 
 type Point = { x: number; y: number };
@@ -249,7 +249,7 @@ export function EditorMonitor({
               onPointerCancel={(event) => finish(event, false)}
               onLostPointerCapture={(event) => finish(event, false)}
             >
-              {boxes.map(({ region, mask }) => region.enabled && region.strength > 0 && (
+              {boxes.map(({ region, mask }) => isBlurEnabled(region) && (
                 <div
                   key={region.id}
                   className="region-blur"

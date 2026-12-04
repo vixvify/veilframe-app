@@ -1,4 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
+import type { ZodType } from "zod";
+import { isBlurEnabled } from "./redaction";
+import { jobReferenceSchema, jobStatusSchema } from "./redaction.schemas";
 import type { BlurRegion, RegionKind } from "./redaction";
 
 export type VideoOperation =
@@ -7,13 +10,25 @@ export type VideoOperation =
 
 declare const __VEILFRAME_SERVICE_PORT__: string;
 
-type JobStatus = {
-  phase: "ready" | "detecting" | "review" | "exporting" | "complete" | "failed";
-  progress: number;
-  regions: BlurRegion[];
-  unavailable_models?: Partial<Record<RegionKind, string>>;
-  error: string | null;
-};
+const startupTimeoutMs = 30_000;
+const healthTimeoutMs = 1_000;
+const healthRetryMs = 250;
+const jobPollMs = 600;
+
+function delay(milliseconds: number, signal: AbortSignal) {
+  signal.throwIfAborted();
+  return new Promise<void>((resolve, reject) => {
+    const timer = window.setTimeout(() => {
+      signal.removeEventListener("abort", cancel);
+      resolve();
+    }, milliseconds);
+    function cancel() {
+      window.clearTimeout(timer);
+      reject(signal.reason);
+    }
+    signal.addEventListener("abort", cancel, { once: true });
+  });
+}
 
 const isPackagedApp =
   window.location.hostname === "tauri.localhost" || window.location.protocol === "tauri:";
@@ -28,14 +43,14 @@ function getService() {
 }
 
 async function waitForService(origin: string, signal: AbortSignal) {
-  const deadline = performance.now() + 30_000;
+  const deadline = performance.now() + startupTimeoutMs;
   while (performance.now() < deadline) {
     signal.throwIfAborted();
     const response = await fetch(`${origin}/api/health`, {
-      signal: AbortSignal.any([signal, AbortSignal.timeout(1_000)]),
+      signal: AbortSignal.any([signal, AbortSignal.timeout(healthTimeoutMs)]),
     }).catch(() => null);
     if (response?.ok) return;
-    await new Promise((resolve) => window.setTimeout(resolve, 250));
+    await delay(healthRetryMs, signal);
   }
   throw new Error("The local Veilframe service could not start. Reopen Veilframe and try again.");
 }
@@ -50,7 +65,7 @@ class JobRequestError extends Error {
   }
 }
 
-async function request<T>(path: string, options: RequestInit): Promise<T> {
+async function request<T>(schema: ZodType<T>, path: string, options: RequestInit): Promise<T> {
   let response: Response;
   try {
     response = await fetch(path, options);
@@ -63,13 +78,15 @@ async function request<T>(path: string, options: RequestInit): Promise<T> {
     const detail = typeof body?.detail === "string" ? body.detail : "The service could not process this request.";
     throw new JobRequestError(detail, response.status);
   }
-  return response.json();
+  const parsed = schema.safeParse(await response.json().catch(() => null));
+  if (!parsed.success) throw new Error("The local service returned an invalid response.");
+  return parsed.data;
 }
 
 export async function uploadVideo(file: File, signal: AbortSignal) {
   const service = await getService();
   if (service.bundled) await waitForService(service.origin, signal);
-  return request<{ id: string }>(await jobsPath(), {
+  return request(jobReferenceSchema, await jobsPath(), {
     method: "POST", signal, headers: { "Content-Type": "application/octet-stream" }, body: file,
   });
 }
@@ -84,24 +101,24 @@ export async function processVideo(
   const payload = operation.type === "detect"
     ? { kinds: operation.kinds }
     : {
-        regions: operation.regions.filter((region) => region.enabled && region.strength > 0),
+        regions: operation.regions.filter(isBlurEnabled),
         source_name: operation.sourceName,
       };
   const completedPhase = operation.type === "detect" ? "review" : "complete";
 
   try {
-    await request(`${job}/${operation.type}`, {
+    await request(jobReferenceSchema, `${job}/${operation.type}`, {
       method: "POST",
       signal,
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     });
     while (true) {
-      const status = await request<JobStatus>(job, { signal });
+      const status = await request(jobStatusSchema, job, { signal });
       onProgress(status.progress);
       if (status.phase === completedPhase) return status;
       if (status.phase === "failed") throw new Error(status.error ?? "Video processing failed.");
-      await new Promise((resolve) => window.setTimeout(resolve, 600));
+      await delay(jobPollMs, signal);
     }
   } catch (error) {
     if (error instanceof JobRequestError && error.status === 404) {

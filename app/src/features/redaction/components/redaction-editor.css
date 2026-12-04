@@ -160,6 +160,72 @@
   background: #29292d;
 }
 
+.recent-projects {
+  width: 100%;
+  text-align: left;
+}
+
+.recent-projects h2 {
+  margin: 0 0 12px;
+  font-size: 15px;
+}
+
+.recent-projects p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.project-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr));
+  gap: 10px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.project-card {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: inherit;
+  text-align: left;
+}
+
+.project-card:hover:not(:disabled) {
+  border-color: var(--muted);
+}
+
+.project-card > svg {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+
+.project-card-details {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+
+.project-card-details strong {
+  overflow: hidden;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.project-card-details time {
+  color: var(--muted);
+  font-size: 12px;
+}
+
 .import-error {
   color: #ffb6b6;
   font-size: 13px;
