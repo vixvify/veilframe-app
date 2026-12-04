@@ -1,5 +1,7 @@
 import { Box, FolderOpen, Layers, LockKeyhole, RectangleEllipsis, ScanFace, Upload } from "lucide-react";
 import { useRef, useState } from "react";
+import { RecentProjects } from "@/features/projects/recent-projects";
+import { analysisModeSchema } from "../redaction.schemas";
 import type { DragEvent } from "react";
 import { BrandMark } from "@/shared/components/brand-mark";
 import { analysisModes, defaultAnalysisMode, isSupportedVideo, videoAccept } from "../redaction";
@@ -7,7 +9,12 @@ import type { AnalysisMode } from "../redaction";
 
 const modeIcons = { faces: ScanFace, objects: Box, plates: RectangleEllipsis, mixed: Layers };
 
-export function VideoImport({ onOpen }: { onOpen: (file: File, mode: AnalysisMode) => void }) {
+export function VideoImport({ onOpen, onSelectProject, opening, projectError }: {
+  onOpen: (file: File, mode: AnalysisMode) => void;
+  onSelectProject: (id: string) => void;
+  opening: boolean;
+  projectError: string;
+}) {
   const input = useRef<HTMLInputElement>(null);
   const dragDepth = useRef(0);
   const [mode, setMode] = useState<AnalysisMode>(defaultAnalysisMode);
@@ -15,8 +22,9 @@ export function VideoImport({ onOpen }: { onOpen: (file: File, mode: AnalysisMod
   const [error, setError] = useState("");
 
   function openFile(file?: File) {
-    if (!file) return;
+    if (!file || opening) return;
     if (isSupportedVideo(file)) {
+      setError("");
       onOpen(file, mode);
       return;
     }
@@ -42,11 +50,11 @@ export function VideoImport({ onOpen }: { onOpen: (file: File, mode: AnalysisMod
         <div className="private-label"><LockKeyhole size={14} />On this device</div>
       </header>
       <main className="import-main">
-        <h1>Video redaction</h1>
-        <fieldset className="analysis-modes">
+        <h1>Projects</h1>
+        <fieldset className="analysis-modes" disabled={opening}>
           <legend>Analysis mode</legend>
           <div className="analysis-mode-options">
-            {(Object.keys(analysisModes) as AnalysisMode[]).map((option) => {
+            {analysisModeSchema.options.map((option) => {
               const Icon = modeIcons[option];
               return (
                 <label className="analysis-mode-option" key={option} title={`Analyze ${analysisModes[option].subject}`}>
@@ -96,12 +104,13 @@ export function VideoImport({ onOpen }: { onOpen: (file: File, mode: AnalysisMod
           <span className="import-icon"><Upload size={24} strokeWidth={1.6} /></span>
           <h2>Drop a video here</h2>
           <p>MP4, MOV, or WebM</p>
-          <button className="editor-button primary-button" onClick={() => input.current?.click()}>
+          <button className="editor-button primary-button" disabled={opening} onClick={() => input.current?.click()}>
             <FolderOpen size={16} />
-            Choose video
+            {opening ? "Opening…" : "Choose video"}
           </button>
         </div>
-        {error && <p className="import-error" role="alert">{error}</p>}
+        {(projectError || error) && <p className="import-error" role="alert">{projectError || error}</p>}
+        <RecentProjects onOpen={onSelectProject} disabled={opening} />
       </main>
     </div>
   );

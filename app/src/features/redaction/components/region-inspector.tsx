@@ -1,6 +1,7 @@
 import { Box, Diamond, Eye, EyeOff, Plus, RectangleEllipsis, ScanFace, SquareDashed, Trash2 } from "lucide-react";
 import { useState } from "react";
-import { blurScale, formatTime, isInRange, regionKinds } from "../redaction";
+import { blurScale, formatTime, keyframeTimeTolerance, isInRange, regionKinds } from "../redaction";
+import { blurScaleLimits, regionKindSchema } from "../redaction.schemas";
 import type { BlurRegion, RegionKind } from "../redaction";
 
 type RegionChanges = Partial<Pick<BlurRegion, "name" | "kind" | "strength" | "width_scale" | "height_scale" | "enabled">>;
@@ -62,7 +63,7 @@ export function RegionInspector({
   const kinds = new Set(regions.map((region) => region.kind));
   const activeFilter = kinds.size > 1 && filter !== "all" && kinds.has(filter) ? filter : "all";
   const visible = regions.filter((region) => activeFilter === "all" || region.kind === activeFilter);
-  const hasKeyframe = selected?.keyframes.some((frame) => Math.abs(frame.time - time) < 0.01);
+  const hasKeyframe = selected?.keyframes.some((frame) => Math.abs(frame.time - time) < keyframeTimeTolerance);
   const removableKeyframe = hasKeyframe && selected && selected.keyframes.length > 1;
 
   return (
@@ -164,7 +165,7 @@ export function RegionInspector({
               <span>Type</span>
               <select
                 value={selected.kind}
-                onChange={(event) => onChange({ kind: event.currentTarget.value as RegionKind })}
+                onChange={(event) => onChange({ kind: regionKindSchema.parse(event.currentTarget.value) })}
               >
                 {Object.entries(regionKinds).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
               </select>
@@ -189,8 +190,8 @@ export function RegionInspector({
                   type="range"
                   aria-label={label}
                   aria-valuetext={`${value}%`}
-                  min={25}
-                  max={300}
+                  min={blurScaleLimits.min}
+                  max={blurScaleLimits.max}
                   value={value}
                   onChange={(event) => onChange({ [axis]: event.currentTarget.valueAsNumber })}
                 />

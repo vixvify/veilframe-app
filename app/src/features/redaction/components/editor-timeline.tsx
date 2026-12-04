@@ -1,6 +1,6 @@
 import { Film, Layers } from "lucide-react";
 import { useRef } from "react";
-import { formatTime, regionKinds } from "../redaction";
+import { formatTime, minimumRegionDuration, regionKinds } from "../redaction";
 import type { BlurRegion } from "../redaction";
 import { regionIcons } from "./region-inspector";
 
@@ -79,7 +79,7 @@ export function EditorTimeline({ name, regions, selectedId, duration, time, onSe
                 </button>
                 {duration > 0 && (["start", "end"] as const).map((edge) => {
                   const value = region[edge];
-                  const minSpan = Math.min(0.01, duration);
+                  const minSpan = Math.min(minimumRegionDuration, duration);
                   const min = edge === "start" ? 0 : Math.min(duration, region.start + minSpan);
                   const max = edge === "start" ? Math.max(0, region.end - minSpan) : duration;
                   return (

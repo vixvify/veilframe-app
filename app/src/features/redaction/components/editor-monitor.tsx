@@ -1,7 +1,7 @@
 import { Eye, EyeOff, LoaderCircle, Pause, Play, Scan, SkipBack, Volume2, VolumeX } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { CSSProperties, KeyboardEvent, PointerEvent, RefObject } from "react";
-import { clamp, scaleBlurBox, formatTime, getRegionBox, isInRange } from "../redaction";
+import { clamp, scaleBlurBox, formatTime, getRegionBox, isBlurEnabled, isInRange } from "../redaction";
 import type { BlurRegion, RegionBox } from "../redaction";
 
 type Point = { x: number; y: number };
@@ -113,6 +113,16 @@ export function EditorMonitor({
     return () => cancelAnimationFrame(animation);
   }, [playing, player, onTime]);
 
+  const togglePlayback = useCallback(() => {
+    const video = player.current;
+    if (!video) return;
+    if (video.paused) {
+      void video.play().catch(() => setError("This video couldn’t be played."));
+    } else {
+      video.pause();
+    }
+  }, [player]);
+
   function coordinates(event: { clientX: number; clientY: number }): Point | null {
     const rect = layer.current?.getBoundingClientRect();
     if (!rect?.width || !rect.height) return null;
@@ -184,6 +194,29 @@ export function EditorMonitor({
   const frame = videoSize && scale
     ? { width: videoSize.width * scale, height: videoSize.height * scale }
     : undefined;
+  const canPlay = Boolean(frame);
+
+  useEffect(() => {
+    if (!canPlay) return;
+
+    function onKeyDown(event: globalThis.KeyboardEvent) {
+      if (event.key !== " " || event.defaultPrevented || event.isComposing) return;
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      const target = event.target;
+      if (target instanceof HTMLElement && (
+        target.isContentEditable ||
+        target.closest("input, textarea, select, [role='textbox'], [role='combobox']") ||
+        (!target.closest(".timeline-panel") && target.closest("button:focus-visible, a[href]:focus-visible, summary:focus-visible"))
+      )) return;
+
+      event.preventDefault();
+      if (!event.repeat) togglePlayback();
+    }
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [canPlay, togglePlayback]);
+
   const visibleRegions = original ? [] : regions.filter((region) => isInRange(region, time));
   const boxes = visibleRegions.map((region) => {
     const box = getRegionBox(region, time);
@@ -249,7 +282,7 @@ export function EditorMonitor({
               onPointerCancel={(event) => finish(event, false)}
               onLostPointerCapture={(event) => finish(event, false)}
             >
-              {boxes.map(({ region, mask }) => region.enabled && region.strength > 0 && (
+              {boxes.map(({ region, mask }) => isBlurEnabled(region) && (
                 <div
                   key={region.id}
                   className="region-blur"
@@ -326,11 +359,9 @@ export function EditorMonitor({
           <button
             className="icon-control play-control"
             aria-label={playing ? "Pause" : "Play"}
-            disabled={!frame}
-            onClick={() => {
-              if (playing) player.current?.pause();
-              else void player.current?.play().catch(() => setError("This video couldn’t be played."));
-            }}
+            aria-keyshortcuts="Space"
+            disabled={!canPlay}
+            onClick={togglePlayback}
           >
             {playing ? <Pause size={17} /> : <Play size={17} />}
           </button>
