@@ -7,6 +7,7 @@ import type { AnalysisMode } from "@/features/redaction/redaction.schemas";
 const databaseName = "veilframe-projects";
 const metadataStore = "projects";
 const videosStore = "videos";
+const editorStore = "editors";
 
 const editorStateSchema = z.object({
   mode: analysisModeSchema,
@@ -20,10 +21,8 @@ const projectSummarySchema = z.object({
   id: z.string().uuid(),
   name: z.string(),
   type: z.string(),
-  updatedAt: z.number(),
+  updatedAt: z.number().int().min(0).max(8_640_000_000_000_000),
 });
-
-const projectSchema = projectSummarySchema.extend({ editor: editorStateSchema });
 
 export type ProjectEditorState = z.infer<typeof editorStateSchema>;
 export type ProjectSummary = z.infer<typeof projectSummarySchema>;
@@ -38,6 +37,7 @@ function openDatabase() {
       request.onupgradeneeded = () => {
         request.result.createObjectStore(metadataStore, { keyPath: "id" });
         request.result.createObjectStore(videosStore);
+        request.result.createObjectStore(editorStore);
       };
       request.onsuccess = () => {
         const db = request.result;
@@ -83,8 +83,9 @@ export async function createProject(file: File, mode: AnalysisMode): Promise<Ope
   const summary = { id: crypto.randomUUID(), name: file.name, type: file.type, updatedAt: Date.now() };
   const editor: ProjectEditorState = { mode, regions: [], hiddenOutlines: [], checkedKinds: [], modelWarnings: {} };
   const db = await openDatabase();
-  const transaction = db.transaction([metadataStore, videosStore], "readwrite");
-  transaction.objectStore(metadataStore).add({ ...summary, editor });
+  const transaction = db.transaction([metadataStore, videosStore, editorStore], "readwrite");
+  transaction.objectStore(metadataStore).add(summary);
+  transaction.objectStore(editorStore).add(editor, summary.id);
   transaction.objectStore(videosStore).add(file, summary.id);
   await committed(transaction);
   return { summary, editor, file };
@@ -92,24 +93,27 @@ export async function createProject(file: File, mode: AnalysisMode): Promise<Ope
 
 export async function openProject(id: string): Promise<OpenProject> {
   const db = await openDatabase();
-  const transaction = db.transaction([metadataStore, videosStore]);
-  const [record, source] = await Promise.all([
+  const transaction = db.transaction([metadataStore, videosStore, editorStore]);
+  const [record, source, state] = await Promise.all([
     resultOf(transaction.objectStore(metadataStore).get(id)),
     resultOf(transaction.objectStore(videosStore).get(id)),
+    resultOf(transaction.objectStore(editorStore).get(id)),
   ]);
-  const parsed = projectSchema.safeParse(record);
-  if (!parsed.success || !(source instanceof Blob) || !source.size) {
+  const metadata = projectSummarySchema.safeParse(record);
+  const edits = editorStateSchema.safeParse(state);
+  if (!metadata.success || !edits.success || !(source instanceof Blob) || !source.size) {
     throw new Error("This project or its source video could not be opened.");
   }
-  const { editor, ...summary } = parsed.data;
+  const summary = metadata.data;
+  const editor = edits.data;
   const file = source instanceof File ? source : new File([source], summary.name, { type: summary.type });
   return { summary, editor, file };
 }
 
 export async function saveProject(summary: ProjectSummary, editor: ProjectEditorState) {
-  const record = { ...summary, updatedAt: Date.now(), editor };
   const db = await openDatabase();
-  const transaction = db.transaction(metadataStore, "readwrite");
-  transaction.objectStore(metadataStore).put(record);
+  const transaction = db.transaction([metadataStore, editorStore], "readwrite");
+  transaction.objectStore(metadataStore).put({ ...summary, updatedAt: Date.now() });
+  transaction.objectStore(editorStore).put(editor, summary.id);
   await committed(transaction);
 }
