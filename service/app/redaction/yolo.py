@@ -1,7 +1,9 @@
+import hashlib
 import os
 from collections import defaultdict
 from pathlib import Path
-from tempfile import gettempdir
+from tempfile import NamedTemporaryFile, gettempdir
+from urllib.request import urlopen
 
 import av
 
@@ -11,6 +13,56 @@ from app.redaction.schemas import Box, Keyframe, Kind, Region
 
 DEFAULT_OBJECT_MODEL = "yolo11n.pt"
 MODEL_NAMES: dict[Kind, str] = {"face": "Face", "plate": "License plate", "object": "Object"}
+DESKTOP_MODELS: dict[Kind, tuple[str, str, str]] = {
+    "face": (
+        "yolov8n-face.pt",
+        "https://github.com/akanametov/yolo-face/releases/download/1.0.0/yolov8n-face.pt",
+        "d545bf1add5aa736a4febac4f4f9245a6d596cd0fe70d5d57989fe0cb9e626ca",
+    ),
+    "plate": (
+        "yolov8n-plate.pt",
+        "https://huggingface.co/Koushim/yolov8-license-plate-detection/resolve/83c98fb/best.pt",
+        "2d95861825bb4184404344c9cf809f40fd31dba785fe54e8ba5b9a3583789822",
+    ),
+    "object": (
+        DEFAULT_OBJECT_MODEL,
+        "https://github.com/ultralytics/assets/releases/download/v8.3.0/yolo11n.pt",
+        "0ebbc80d4a7680d14987a577cd21342b65ecfd94632bd9a8da63ae6417644ee1",
+    ),
+}
+DESKTOP_DEFAULT = "desktop-default"
+
+
+def matches_digest(path: Path, digest: str) -> bool:
+    if not path.is_file():
+        return False
+    sha256 = hashlib.sha256()
+    with path.open("rb") as data:
+        for chunk in iter(lambda: data.read(1 << 20), b""):
+            sha256.update(chunk)
+    return sha256.hexdigest() == digest
+
+
+def desktop_model(kind: Kind) -> str:
+    filename, url, digest = DESKTOP_MODELS[kind]
+    cache = Path(os.environ["VEILFRAME_MODEL_CACHE"])
+    cache.mkdir(parents=True, exist_ok=True)
+    path = cache / filename
+    if matches_digest(path, digest):
+        return str(path)
+
+    with NamedTemporaryFile(dir=cache, suffix=".download", delete=False) as temp:
+        temp_path = Path(temp.name)
+        try:
+            with temp, urlopen(url, timeout=20) as source:
+                for chunk in iter(lambda: source.read(1 << 20), b""):
+                    temp.write(chunk)
+            if not matches_digest(temp_path, digest):
+                raise OSError("The downloaded model failed its SHA-256 check.")
+            temp_path.replace(path)
+        finally:
+            temp_path.unlink(missing_ok=True)
+    return str(path)
 
 
 def configured_models(kinds: frozenset[Kind]) -> tuple[dict[Kind, str], dict[Kind, str]]:
@@ -23,6 +75,9 @@ def configured_models(kinds: frozenset[Kind]) -> tuple[dict[Kind, str], dict[Kin
     }
     for kind, (variable, default) in settings.items():
         if kind not in kinds:
+            continue
+        if os.getenv("VEILFRAME_DESKTOP") == "1" and variable not in os.environ:
+            models[kind] = DESKTOP_DEFAULT
             continue
         source = os.getenv(variable, default).strip()
         is_default_object = kind == "object" and source == DEFAULT_OBJECT_MODEL
@@ -75,6 +130,12 @@ def detect_video(job: Job, progress: Progress, kinds: frozenset[Kind]) -> Detect
     labels: dict[tuple[Kind, int], str] = {}
 
     for model_index, (kind, name) in enumerate(configs.items()):
+        if name == DESKTOP_DEFAULT:
+            try:
+                name = desktop_model(kind)
+            except OSError:
+                unavailable[kind] = f"Could not download the {MODEL_NAMES[kind].lower()} model. Check your connection and retry."
+                continue
         try:
             model = YOLO(model_path(kind, name), task="detect")
         except Exception as error:

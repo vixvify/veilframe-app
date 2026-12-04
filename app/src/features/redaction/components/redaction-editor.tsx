@@ -106,7 +106,7 @@ export function RedactionEditor({ file, initialMode, onClose }: {
           return next;
         });
       } else {
-        const url = getDownloadUrl(id);
+        const url = await getDownloadUrl(id);
         setDownloadUrl(url);
         startDownload(url);
       }

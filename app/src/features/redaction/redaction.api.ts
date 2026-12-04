@@ -1,3 +1,4 @@
+import { invoke } from "@tauri-apps/api/core";
 import type { BlurRegion, RegionKind } from "./redaction";
 
 export type VideoOperation =
@@ -16,8 +17,32 @@ type JobStatus = {
 
 const isPackagedApp =
   window.location.hostname === "tauri.localhost" || window.location.protocol === "tauri:";
-const origin = isPackagedApp ? `http://127.0.0.1:${__VEILFRAME_SERVICE_PORT__}` : "";
-const jobsPath = `${origin}/api/redaction/jobs`;
+let serviceOrigin: Promise<{ origin: string; bundled: boolean }> | undefined;
+
+function getService() {
+  if (!isPackagedApp) return Promise.resolve({ origin: "", bundled: false });
+  return serviceOrigin ??= invoke<number | null>("service_port").then((port) => ({
+    origin: `http://127.0.0.1:${port ?? __VEILFRAME_SERVICE_PORT__}`,
+    bundled: port !== null,
+  }));
+}
+
+async function waitForService(origin: string, signal: AbortSignal) {
+  const deadline = performance.now() + 30_000;
+  while (performance.now() < deadline) {
+    signal.throwIfAborted();
+    const response = await fetch(`${origin}/api/health`, {
+      signal: AbortSignal.any([signal, AbortSignal.timeout(1_000)]),
+    }).catch(() => null);
+    if (response?.ok) return;
+    await new Promise((resolve) => window.setTimeout(resolve, 250));
+  }
+  throw new Error("The local Veilframe service could not start. Reopen Veilframe and try again.");
+}
+
+async function jobsPath() {
+  return `${(await getService()).origin}/api/redaction/jobs`;
+}
 
 class JobRequestError extends Error {
   constructor(message: string, readonly status: number) {
@@ -41,8 +66,10 @@ async function request<T>(path: string, options: RequestInit): Promise<T> {
   return response.json();
 }
 
-export function uploadVideo(file: File, signal: AbortSignal) {
-  return request<{ id: string }>(jobsPath, {
+export async function uploadVideo(file: File, signal: AbortSignal) {
+  const service = await getService();
+  if (service.bundled) await waitForService(service.origin, signal);
+  return request<{ id: string }>(await jobsPath(), {
     method: "POST", signal, headers: { "Content-Type": "application/octet-stream" }, body: file,
   });
 }
@@ -53,7 +80,7 @@ export async function processVideo(
   signal: AbortSignal,
   onProgress: (progress: number) => void,
 ) {
-  const job = `${jobsPath}/${id}`;
+  const job = `${await jobsPath()}/${id}`;
   const payload = operation.type === "detect"
     ? { kinds: operation.kinds }
     : {
@@ -88,6 +115,6 @@ export function isExpiredJob(error: unknown) {
   return error instanceof Error && error.cause instanceof JobRequestError && error.cause.status === 404;
 }
 
-export function getDownloadUrl(id: string) {
-  return `${jobsPath}/${id}/download`;
+export async function getDownloadUrl(id: string) {
+  return `${await jobsPath()}/${id}/download`;
 }
