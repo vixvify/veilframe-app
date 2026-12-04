@@ -1,7 +1,7 @@
 import { Eye, EyeOff, LoaderCircle, Pause, Play, Scan, SkipBack, Volume2, VolumeX } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { CSSProperties, KeyboardEvent, PointerEvent, RefObject } from "react";
-import { clamp, expandRegionBox, formatTime, getRegionBox, isInRange } from "../redaction";
+import { clamp, scaleBlurBox, formatTime, getRegionBox, isInRange } from "../redaction";
 import type { BlurRegion, RegionBox } from "../redaction";
 
 type Point = { x: number; y: number };
@@ -187,7 +187,7 @@ export function EditorMonitor({
   const visibleRegions = original ? [] : regions.filter((region) => isInRange(region, time));
   const boxes = visibleRegions.map((region) => {
     const box = getRegionBox(region, time);
-    return { region, box, mask: expandRegionBox(box, region.padding ?? 0) };
+    return { region, box, mask: scaleBlurBox(box, region) };
   });
   const outlines = boxes.filter(({ region }) => !hiddenOutlines.has(region.id));
 

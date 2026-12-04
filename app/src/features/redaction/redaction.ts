@@ -26,6 +26,8 @@ export type BlurRegion = {
   enabled: boolean;
   strength: number;
   padding?: number;
+  width_scale?: number | null;
+  height_scale?: number | null;
   start: number;
   end: number;
   keyframes: Keyframe[];
@@ -88,11 +90,14 @@ export function getRegionBox(region: BlurRegion, time: number): RegionBox {
   };
 }
 
-export function expandRegionBox(box: RegionBox, padding: number): RegionBox {
-  if (!padding) return box;
+export function blurScale(region: BlurRegion, axis: "width_scale" | "height_scale") {
+  return region[axis] ?? 100 + (region.padding ?? 0);
+}
 
-  const padX = box.width * padding / 200;
-  const padY = box.height * padding / 200;
+export function scaleBlurBox(box: RegionBox, region: BlurRegion): RegionBox {
+  const padX = box.width * (blurScale(region, "width_scale") - 100) / 200;
+  const padY = box.height * (blurScale(region, "height_scale") - 100) / 200;
+  if (!padX && !padY) return box;
   const x = Math.max(0, box.x - padX);
   const y = Math.max(0, box.y - padY);
   return {

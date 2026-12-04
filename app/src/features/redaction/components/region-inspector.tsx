@@ -1,9 +1,9 @@
 import { Box, Diamond, Eye, EyeOff, Plus, RectangleEllipsis, ScanFace, SquareDashed, Trash2 } from "lucide-react";
 import { useState } from "react";
-import { formatTime, isInRange, regionKinds } from "../redaction";
+import { blurScale, formatTime, isInRange, regionKinds } from "../redaction";
 import type { BlurRegion, RegionKind } from "../redaction";
 
-type RegionChanges = Partial<Pick<BlurRegion, "name" | "kind" | "strength" | "padding" | "enabled">>;
+type RegionChanges = Partial<Pick<BlurRegion, "name" | "kind" | "strength" | "width_scale" | "height_scale" | "enabled">>;
 
 export const regionIcons = { face: ScanFace, plate: RectangleEllipsis, object: Box };
 
@@ -180,18 +180,23 @@ export function RegionInspector({
               onChange={(event) => onChange({ strength: event.currentTarget.valueAsNumber })}
             />
           </label>
-          <label className="field intensity-field">
-            <span><span>Blur area</span><output>{100 + (selected.padding ?? 0)}%</output></span>
-            <input
-              type="range"
-              aria-label="Blur area"
-              aria-valuetext={`${100 + (selected.padding ?? 0)}%`}
-              min={0}
-              max={100}
-              value={selected.padding ?? 0}
-              onChange={(event) => onChange({ padding: event.currentTarget.valueAsNumber })}
-            />
-          </label>
+          {([["width_scale", "Blur width"], ["height_scale", "Blur height"]] as const).map(([axis, label]) => {
+            const value = blurScale(selected, axis);
+            return (
+              <label className="field intensity-field" key={axis}>
+                <span><span>{label}</span><output>{value}%</output></span>
+                <input
+                  type="range"
+                  aria-label={label}
+                  aria-valuetext={`${value}%`}
+                  min={25}
+                  max={300}
+                  value={value}
+                  onChange={(event) => onChange({ [axis]: event.currentTarget.valueAsNumber })}
+                />
+              </label>
+            );
+          })}
           <div className="properties-fields">
             <TimeField label="Start (s)" value={selected.start} max={duration} onCommit={(value) => onTrim("start", value)} />
             <TimeField label="End (s)" value={selected.end} max={duration} onCommit={(value) => onTrim("end", value)} />
