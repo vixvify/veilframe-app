@@ -18,9 +18,13 @@ const editorStateSchema = z.object({
   modelWarnings: modelWarningsSchema,
 });
 
+export const projectNameLimit = 120;
+const projectNameSchema = z.string().trim().min(1).max(projectNameLimit);
+
 const projectSummarySchema = z.object({
   id: z.string().uuid(),
   name: z.string(),
+  sourceName: z.string().optional(),
   type: z.string(),
   updatedAt: z.number().int().min(0).max(8_640_000_000_000_000),
 });
@@ -70,7 +74,7 @@ function resultOf<T>(request: IDBRequest<T>): Promise<T> {
 function committed(transaction: IDBTransaction): Promise<void> {
   return new Promise((resolve, reject) => {
     transaction.oncomplete = () => resolve();
-    transaction.onabort = () => reject(transaction.error);
+    transaction.onabort = () => reject(transaction.error ?? new Error("This project no longer exists."));
   });
 }
 
@@ -99,13 +103,19 @@ export function readProjectVideo(id: string) {
 
 export async function saveProjectCover(id: string, cover: Blob) {
   const db = await openDatabase();
-  const transaction = db.transaction(coversStore, "readwrite");
-  transaction.objectStore(coversStore).put(cover, id);
+  const transaction = db.transaction([metadataStore, coversStore], "readwrite");
+  const project = transaction.objectStore(metadataStore).getKey(id);
+  project.onsuccess = () => {
+    if (project.result !== undefined) transaction.objectStore(coversStore).put(cover, id);
+  };
   await committed(transaction);
 }
 
 export async function createProject(file: File, mode: AnalysisMode): Promise<OpenProject> {
-  const summary = { id: crypto.randomUUID(), name: file.name, type: file.type, updatedAt: Date.now() };
+  const summary = {
+    id: crypto.randomUUID(), name: file.name, sourceName: file.name,
+    type: file.type, updatedAt: Date.now(),
+  };
   const editor: ProjectEditorState = { mode, regions: [], hiddenOutlines: [], checkedKinds: [], modelWarnings: {} };
   const db = await openDatabase();
   const transaction = db.transaction([metadataStore, videosStore, editorStore], "readwrite");
@@ -131,14 +141,48 @@ export async function openProject(id: string): Promise<OpenProject> {
   }
   const summary = metadata.data;
   const editor = edits.data;
-  const file = source instanceof File ? source : new File([source], summary.name, { type: summary.type });
+  const file = source instanceof File ? source : new File([source], summary.sourceName ?? summary.name, { type: summary.type });
   return { summary, editor, file };
 }
 
-export async function saveProject(summary: ProjectSummary, editor: ProjectEditorState) {
+function withProject(
+  transaction: IDBTransaction,
+  id: string,
+  update: (store: IDBObjectStore, project: ProjectSummary) => void,
+) {
+  const store = transaction.objectStore(metadataStore);
+  const request = store.get(id);
+  request.onsuccess = () => {
+    const project = projectSummarySchema.safeParse(request.result);
+    if (project.success) update(store, project.data);
+    else transaction.abort();
+  };
+  return committed(transaction);
+}
+
+export async function saveProject(id: string, editor: ProjectEditorState) {
   const db = await openDatabase();
   const transaction = db.transaction([metadataStore, editorStore], "readwrite");
-  transaction.objectStore(metadataStore).put({ ...summary, updatedAt: Date.now() });
-  transaction.objectStore(editorStore).put(editor, summary.id);
+  await withProject(transaction, id, (store, project) => {
+    store.put({ ...project, updatedAt: Date.now() });
+    transaction.objectStore(editorStore).put(editor, id);
+  });
+}
+
+export async function renameProject(id: string, value: string) {
+  const name = projectNameSchema.parse(value);
+  const db = await openDatabase();
+  const transaction = db.transaction(metadataStore, "readwrite");
+  await withProject(transaction, id, (store, project) => {
+    store.put({ ...project, sourceName: project.sourceName ?? project.name, name });
+  });
+  return name;
+}
+
+export async function deleteProject(id: string) {
+  const db = await openDatabase();
+  const stores = [metadataStore, videosStore, editorStore, coversStore];
+  const transaction = db.transaction(stores, "readwrite");
+  for (const store of stores) transaction.objectStore(store).delete(id);
   await committed(transaction);
 }

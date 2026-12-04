@@ -186,6 +186,96 @@
   list-style: none;
 }
 
+.project-list-item {
+  position: relative;
+  min-width: 0;
+}
+
+.project-actions {
+  position: absolute;
+  z-index: 1;
+  inset-block-start: 8px;
+  inset-inline-end: 8px;
+}
+
+.icon-control.project-actions-toggle {
+  list-style: none;
+  cursor: pointer;
+  color: var(--accent);
+  background: var(--panel);
+  border: 1px solid var(--line);
+}
+
+.project-actions-toggle::-webkit-details-marker {
+  display: none;
+}
+
+.project-actions-list {
+  display: grid;
+  position: absolute;
+  inset-block-start: calc(100% + 4px);
+  inset-inline-end: 0;
+  min-width: 120px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel-raised);
+}
+
+.project-actions-list button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 9px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
+
+.project-actions-list button:hover {
+  background: var(--panel);
+}
+
+.project-actions-list .project-danger,
+.project-confirm.project-danger {
+  color: #ffb6b6;
+}
+
+.project-dialog {
+  width: min(100% - 32px, 400px);
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  color: var(--accent);
+  background: var(--panel);
+}
+
+.project-dialog::backdrop {
+  background: #0009;
+}
+
+.project-dialog form {
+  display: grid;
+  gap: 14px;
+}
+
+.project-dialog h2,
+.project-dialog p {
+  margin: 0;
+}
+
+.project-dialog p {
+  overflow-wrap: anywhere;
+}
+
+.project-dialog-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
 .project-card {
   display: grid;
   width: 100%;

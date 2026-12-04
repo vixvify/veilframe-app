@@ -271,7 +271,7 @@ export function RedactionEditor({
           >
             <ArrowLeft size={17} />
           </button>
-          <h1 title={file.name}>{file.name}</h1>
+          <h1 title={project.summary.name}>{project.summary.name}</h1>
         </div>
         <div className="private-label">
           <LockKeyhole size={14} />

@@ -25,7 +25,7 @@ export function useProjectAutosave(project: OpenProject, editor: ProjectEditorSt
   async function flush() {
     const operation = pending.current.catch(() => {}).then(async () => {
       if (saved.current === editor) return;
-      await saveProject(project.summary, editor);
+      await saveProject(project.summary.id, editor);
       saved.current = editor;
     });
     pending.current = operation;
